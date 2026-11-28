@@ -163,3 +163,23 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .menu .foot { margin-top: 28px; }
 .track { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%); }
 .hero .tag { margin-bottom: 60px; }
+
+/* ---------- v11: icons, flags and kits ---------- */
+.icon { display: inline-block; vertical-align: -3px; flex: none; }
+.slide .icon { stroke-width: 1.8; }
+.arrow .icon { vertical-align: 0; }
+.flag { width: 60px; height: 40px; border-radius: 5px; box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 2px 8px rgba(0,0,0,.45); display: block; }
+.kitrow { display: flex; gap: 8px; justify-content: center; }
+.kitpiece { width: 44px; height: 38px; display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.stars { display: flex; justify-content: center; gap: 3px; min-height: 16px; }
+.star { fill: #fde047; stroke: rgba(0,0,0,.4); stroke-width: 1; stroke-linejoin: round; }
+.slide.on .star { fill: #fff; stroke: #854d0e; }
+.slide > span.kitrow, .slide > span.stars { opacity: 1; }
+.track.sm .slide { min-height: 176px; gap: 8px; }
+.tool, .musicbtn, .install, .restart { align-items: center; }
+.tool { display: inline-flex; gap: 6px; justify-content: center; }
+.musicbtn, .install { display: inline-flex; gap: 7px; }
+.trophy .icon { stroke: #fde047; fill: rgba(250,204,21,.22); stroke-width: 1.5; }
+.roundbar .icon, .record .icon { color: #fde047; margin-right: 2px; }
+.curve button, .curves button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
+.restart .icon { margin-left: 4px; vertical-align: -4px; }

@@ -229,10 +229,10 @@ const buzz = (p: number | number[]) => {
 };
 
 const MODES: { id: Mode; name: string; desc: string; icon: string }[] = [
-  { id: "shots", name: "5 Shots", desc: "Score as many as you can", icon: "🎯" },
-  { id: "survival", name: "Survival", desc: "Keep scoring until you miss", icon: "🔥" },
-  { id: "vs", name: "vs Computer", desc: "Take turns: you shoot, then you keep", icon: "🆚" },
-  { id: "worldcup", name: "World Cup", desc: "Win four shootouts to lift the trophy", icon: "🏆" },
+  { id: "shots", name: "5 Shots", desc: "Score as many as you can", icon: "target" },
+  { id: "survival", name: "Survival", desc: "Keep scoring until you miss", icon: "flame" },
+  { id: "vs", name: "vs Computer", desc: "Take turns: you shoot, then you keep", icon: "swords" },
+  { id: "worldcup", name: "World Cup", desc: "Win four shootouts to lift the trophy", icon: "trophy" },
 ];
 
 const DEG = Math.PI / 180;
@@ -318,6 +318,7 @@ function loadScores(): Scores {
 let actx: AudioContext | null = null;
 let muted = false;
 let ambient: GainNode | null = null;
+let reverbIR: AudioBuffer | null = null;
 
 function ac(): AudioContext | null {
   if (!actx) {
@@ -371,7 +372,7 @@ function noise(dur: number, vol: number, filter: BiquadFilterType, freq: number,
 }
 
 // Soft crowd murmur that runs under the game
-function applyAmbient() {
+function applyAmbient(on = true) {
   const c = ac();
   if (!c) return;
   if (!ambient) {
@@ -387,7 +388,7 @@ function applyAmbient() {
     src.connect(f).connect(ambient).connect(c.destination);
     src.start();
   }
-  ambient.gain.setTargetAtTime(muted ? 0 : 0.04, c.currentTime, 0.2);
+  ambient.gain.setTargetAtTime(muted || !on ? 0 : 0.04, c.currentTime, 0.2);
 }
 
 // A stadium roar made only of crowd-like noise (no synth tones): voices gliding
@@ -442,42 +443,84 @@ function roar(strength: number) {
 }
 
 const sfx = {
-  // Referee's pea whistle: ~2.9 kHz with the fast trill of the pea and some breath
+  // Referee's pea whistle: two tones from the two chambers (about 2.8 and 3.5 kHz) that beat against
+  // each other, the pea rattling the air at ~30 Hz, a breathy chiff at the start, and a little stadium echo
   whistle() {
     const c = ac();
     if (!c || muted) return;
     const t = c.currentTime;
-    const dur = 0.55;
+    const dur = 0.66;
+    const dry = c.createGain();
+    const wet = c.createGain();
+    dry.gain.value = 0.75;
+    wet.gain.value = 0.3;
+    const verb = c.createConvolver();
+    if (!reverbIR || reverbIR.sampleRate !== c.sampleRate) {
+      const n = Math.floor(c.sampleRate * 1.2);
+      reverbIR = c.createBuffer(2, n, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = reverbIR.getChannelData(ch);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8);
+      }
+    }
+    verb.buffer = reverbIR;
     const out = c.createGain();
     out.gain.setValueAtTime(0.0001, t);
     out.gain.exponentialRampToValueAtTime(0.2, t + 0.03);
-    out.gain.setValueAtTime(0.2, t + dur - 0.1);
+    out.gain.setValueAtTime(0.2, t + 0.16);
+    out.gain.exponentialRampToValueAtTime(0.16, t + dur - 0.14);
     out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    const trill = c.createGain();
-    trill.gain.value = 0.7;
-    const lfo = c.createOscillator();
-    lfo.frequency.value = 38;
-    const lfoDepth = c.createGain();
-    lfoDepth.gain.value = 0.3;
-    lfo.connect(lfoDepth).connect(trill.gain);
-    const bp = c.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 3000;
-    bp.Q.value = 5;
-    for (const f of [2880, 2915]) {
+    out.connect(dry).connect(c.destination);
+    out.connect(verb).connect(wet).connect(c.destination);
+    // the pea: fast, slightly uneven amplitude flutter
+    const flutter = c.createGain();
+    flutter.gain.value = 0.62;
+    const pea = c.createOscillator();
+    pea.frequency.value = 29;
+    const peaDepth = c.createGain();
+    peaDepth.gain.value = 0.38;
+    pea.connect(peaDepth).connect(flutter.gain);
+    const drift = c.createOscillator(); // slow wander of the player's breath
+    drift.frequency.value = 5.3;
+    const driftDepth = c.createGain();
+    driftDepth.gain.value = 0.1;
+    drift.connect(driftDepth).connect(flutter.gain);
+    flutter.connect(out);
+    const voices: [number, number, number][] = [[2840, 0.8, 38], [3510, 0.45, 46], [5680, 0.1, 30]]; // frequency, level, wobble
+    for (const [f, level, wobble] of voices) {
       const osc = c.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(2600, t);
-      osc.frequency.linearRampToValueAtTime(f, t + 0.06);
-      osc.frequency.linearRampToValueAtTime(f * 0.985, t + dur);
-      osc.connect(bp);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f * 0.93, t);
+      osc.frequency.exponentialRampToValueAtTime(f, t + 0.07); // the pitch rises as the air gets going
+      osc.frequency.linearRampToValueAtTime(f * 0.99, t + dur);
+      const fm = c.createGain(); // the pea also shakes the pitch
+      fm.gain.value = wobble;
+      pea.connect(fm).connect(osc.frequency);
+      const g = c.createGain();
+      g.gain.value = level;
+      osc.connect(g).connect(flutter);
       osc.start(t);
       osc.stop(t + dur + 0.05);
     }
-    bp.connect(trill).connect(out).connect(c.destination);
-    lfo.start(t);
-    lfo.stop(t + dur + 0.05);
-    noise(dur, 0.05, "bandpass", 3300, 0.03);
+    pea.start(t);
+    drift.start(t);
+    pea.stop(t + dur + 0.05);
+    drift.stop(t + dur + 0.05);
+    // breath through the whistle
+    const air = c.createBufferSource();
+    air.buffer = noiseBuffer(c, dur);
+    const airBp = c.createBiquadFilter();
+    airBp.type = "bandpass";
+    airBp.frequency.value = 3300;
+    airBp.Q.value = 2.2;
+    const airG = c.createGain();
+    airG.gain.setValueAtTime(0.0001, t);
+    airG.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+    airG.gain.exponentialRampToValueAtTime(0.06, t + 0.2);
+    airG.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    air.connect(airBp).connect(airG).connect(out);
+    air.start(t);
+    noise(0.05, 0.12, "highpass", 4500, 0.004); // the "chiff" as the blast starts
   },
   kick() { noise(0.09, 0.5, "lowpass", 500); tone(160, 0.14, "sine", 0.5, 45); },
   net() { noise(0.35, 0.12, "bandpass", 1800, 0.01); tone(95, 0.14, "sine", 0.4, 55); },
@@ -1171,6 +1214,94 @@ function drawCountdown(ctx: CanvasRenderingContext2D, cx: number, frac: number) 
 
 /* ---------- component ---------- */
 
+/* ---------- icons (simple line icons, no emoji) ---------- */
+
+const ICONS: Record<string, ReactNode> = {
+  target: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>,
+  flame: <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />,
+  swords: <><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" x2="19" y1="19" y2="13" /><line x1="16" x2="20" y1="16" y2="20" /><line x1="19" x2="21" y1="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" x2="9" y1="14" y2="18" /><line x1="7" x2="4" y1="17" y2="20" /><line x1="3" x2="5" y1="19" y2="21" /></>,
+  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></>,
+  music: <><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></>,
+  "volume-2": <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></>,
+  "volume-x": <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="22" x2="16" y1="9" y2="15" /><line x1="16" x2="22" y1="9" y2="15" /></>,
+  vibrate: <><path d="m2 8 2 2-2 2 2 2-2 2" /><path d="m22 8-2 2 2 2-2 2 2 2" /><rect width="8" height="14" x="8" y="5" rx="1" /></>,
+  "vibrate-off": <><path d="m2 8 2 2-2 2 2 2-2 2" /><path d="m22 8-2 2 2 2-2 2 2 2" /><rect width="8" height="14" x="8" y="5" rx="1" /><line x1="3" y1="3" x2="21" y2="21" /></>,
+  download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></>,
+  "chevron-left": <path d="m15 18-6-6 6-6" />,
+  "chevron-right": <path d="m9 18 6-6-6-6" />,
+  "arrow-right": <><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></>,
+  "corner-up-left": <><polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></>,
+  "corner-up-right": <><polyline points="15 14 20 9 15 4" /><path d="M4 20v-7a4 4 0 0 1 4-4h12" /></>,
+};
+
+function Icon({ name, size = 18 }: { name: string; size?: number }) {
+  return (
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+function Star() {
+  return (
+    <svg className="star" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26" />
+    </svg>
+  );
+}
+
+// Simple flat flags, 3:2
+const pentagram = (cx: number, cy: number, r: number) => {
+  const p = [0, 2, 4, 1, 3].map((k) => {
+    const a = ((-90 + 72 * k) * Math.PI) / 180;
+    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+  });
+  return p.join(" ");
+};
+const FLAGS: Record<string, ReactNode> = {
+  Brazil: <><rect width="60" height="40" fill="#009c3b" /><polygon points="30,4 56,20 30,36 4,20" fill="#ffdf00" /><circle cx="30" cy="20" r="8.5" fill="#002776" /><path d="M21.7 18.2 Q30 15.5 38.3 21.8" stroke="#fff" strokeWidth="1.6" fill="none" /></>,
+  Germany: <><rect width="60" height="14" fill="#000" /><rect y="13.3" width="60" height="13.4" fill="#dd0000" /><rect y="26.6" width="60" height="13.4" fill="#ffce00" /></>,
+  Italy: <><rect width="20" height="40" fill="#009246" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#ce2b37" /></>,
+  Argentina: <><rect width="60" height="40" fill="#74acdf" /><rect y="13.3" width="60" height="13.4" fill="#fff" /><circle cx="30" cy="20" r="3.6" fill="#f6b40e" /></>,
+  France: <><rect width="20" height="40" fill="#0055a4" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#ef4135" /></>,
+  Spain: <><rect width="60" height="40" fill="#aa151b" /><rect y="10" width="60" height="20" fill="#f1bf00" /><rect x="14" y="16" width="7" height="9" rx="1.5" fill="#aa151b" opacity=".8" /></>,
+  England: <><rect width="60" height="40" fill="#fff" /><rect x="25.5" width="9" height="40" fill="#cf081f" /><rect y="15.5" width="60" height="9" fill="#cf081f" /></>,
+  Netherlands: <><rect width="60" height="14" fill="#ae1c28" /><rect y="13.3" width="60" height="13.4" fill="#fff" /><rect y="26.6" width="60" height="13.4" fill="#21468b" /></>,
+  Portugal: <><rect width="60" height="40" fill="#ff0000" /><rect width="24" height="40" fill="#006600" /><circle cx="24" cy="20" r="7" fill="#ffd800" /><circle cx="24" cy="20" r="3.6" fill="#ff0000" /><circle cx="24" cy="20" r="1.8" fill="#fff" /></>,
+  Japan: <><rect width="60" height="40" fill="#fff" /><circle cx="30" cy="20" r="11.5" fill="#bc002d" /></>,
+  Morocco: <><rect width="60" height="40" fill="#c1272d" /><polygon points={pentagram(30, 21, 11)} fill="none" stroke="#006233" strokeWidth="1.8" strokeLinejoin="miter" /></>,
+  Mexico: <><rect width="20" height="40" fill="#006847" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#ce1126" /><circle cx="30" cy="20" r="4.6" fill="#8b6b3d" /><circle cx="30" cy="20" r="2.2" fill="#006847" /></>,
+};
+
+function Flag({ name }: { name: string }) {
+  return <svg className="flag" viewBox="0 0 60 40" aria-hidden="true">{FLAGS[name]}</svg>;
+}
+
+// The shirt and the shorts are drawn in boxes of exactly the same size
+function KitPiece({ t, part }: { t: Team; part: "shirt" | "shorts" }) {
+  const id = `stripe-${t.name}`;
+  const shirt = part === "shirt";
+  return (
+    <svg className="kitpiece" viewBox="0 0 44 38" aria-hidden="true">
+      {shirt && t.stripe && (
+        <defs>
+          <pattern id={id} width="8" height="4" patternUnits="userSpaceOnUse">
+            <rect width="4" height="4" fill={t.shirt} />
+            <rect x="4" width="4" height="4" fill={t.stripe} />
+          </pattern>
+        </defs>
+      )}
+      <path
+        d={shirt ? "M14 1 L22 7 L30 1 L43 9 L38 19 L33 16 L33 37 L11 37 L11 16 L6 19 L1 9 Z" : "M5 1 H39 L43 37 H25.5 L22 20 L18.5 37 H1 Z"}
+        fill={shirt ? (t.stripe ? `url(#${id})` : t.shirt) : t.shorts}
+        stroke="rgba(0,0,0,.45)"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 interface Slide { key: string; node: ReactNode }
 
 // A row of cards you swipe (or use the arrows). The card in the middle is the chosen one.
@@ -1213,7 +1344,7 @@ function Carousel({ slides, index, onChange, label, size }: {
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } else if (e.key === "ArrowRight") { e.preventDefault(); go(1); } }}
     >
-      <button className="arrow l" aria-label="Previous" disabled={index === 0} onClick={() => go(-1)}>‹</button>
+      <button className="arrow l" aria-label="Previous" disabled={index === 0} onClick={() => go(-1)}><Icon name="chevron-left" size={22} /></button>
       <div className={`track ${size}`} ref={box} onScroll={onScroll}>
         {slides.map((sl, i) => (
           <div key={sl.key} className={`slide ${i === index ? "on" : ""}`} aria-current={i === index} onClick={() => i !== index && onChange(i)}>
@@ -1221,7 +1352,7 @@ function Carousel({ slides, index, onChange, label, size }: {
           </div>
         ))}
       </div>
-      <button className="arrow r" aria-label="Next" disabled={index === slides.length - 1} onClick={() => go(1)}>›</button>
+      <button className="arrow r" aria-label="Next" disabled={index === slides.length - 1} onClick={() => go(1)}><Icon name="chevron-right" size={22} /></button>
       <div className="pips" aria-hidden="true">{slides.map((sl, i) => <i key={sl.key} className={i === index ? "on" : ""} />)}</div>
     </div>
   );
@@ -1277,6 +1408,9 @@ export default function App() {
     store("ps-mode", mode);
     store("ps-diff", diff);
   }, [team, mode, diff]);
+
+  // The crowd murmur belongs to the match, so it is silent on the home screen
+  useEffect(() => { if (ambient) applyAmbient(screen === "game"); }, [screen]);
 
   // Menu music. Browsers only allow sound after a first tap, so the first tap or key starts it.
   useEffect(() => {
@@ -1592,7 +1726,7 @@ export default function App() {
           for (let i = 0; i < 4; i++) setTimeout(spawnConfetti, i * 500);
           buzz([100, 50, 100, 50, 300]);
         } else if (win) {
-          setFinish({ title: `${ROUNDS[round]} won!`, detail: `${result}. Next: ${ROUNDS[round + 1]} vs ${cup.current.opps[round + 1].name}`, newBest: false, next: `${ROUNDS[round + 1]} →` });
+          setFinish({ title: `${ROUNDS[round]} won!`, detail: `${result}. Next: ${ROUNDS[round + 1]} vs ${cup.current.opps[round + 1].name}`, newBest: false, next: ROUNDS[round + 1] });
         } else {
           setFinish({ title: "Knocked out", detail: `${result} in the ${ROUNDS[round].toLowerCase()}`, newBest: false });
         }
@@ -1770,7 +1904,7 @@ export default function App() {
 
   function startGame(nextMatch = false) {
     ac();
-    applyAmbient();
+    applyAmbient(true);
     store("ps-team", team.name);
     store("ps-mode", mode);
     store("ps-diff", diff);
@@ -1829,7 +1963,7 @@ export default function App() {
     muted = next;
     store("ps-mute", next ? "1" : "0");
     setMute(next);
-    applyAmbient();
+    applyAmbient(screen === "game");
   }
 
   /* ----- render ----- */
@@ -1852,13 +1986,13 @@ export default function App() {
     Array.from({ length: Math.max(TOTAL_SHOTS, hist.length) }, (_, i) => (
       <span key={i} className={`dot ${hist[i] ? (hist[i] === "goal" ? "hit" : "miss") : ""}`} />
     ));
-  const kitBg = (t: Team) =>
-    t.stripe ? `repeating-linear-gradient(90deg, ${t.shirt} 0 5px, ${t.stripe} 5px 10px)` : t.shirt;
   const table = mode === "shots" || mode === "survival" ? scores[mode] : null;
   const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
   const standalone = typeof window !== "undefined" && (window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
   const iosHint = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone;
-  const cupLine = scores.cup.r < 0 ? "No tournament played yet" : `🏆 ${scores.cup.t} ${scores.cup.t === 1 ? "title" : "titles"} · furthest run: ${ROUNDS[scores.cup.r]}`;
+  const cupLine = scores.cup.r < 0
+    ? <>No tournament played yet</>
+    : <><Icon name="trophy" size={16} /> {scores.cup.t} {scores.cup.t === 1 ? "title" : "titles"} · furthest run: {ROUNDS[scores.cup.r]}</>;
 
   const scoreTable = (list: Score[]) => (
     <ol className="table">
@@ -1871,15 +2005,15 @@ export default function App() {
 
   return (
     <main className="game">
-      {screen === "game" && <h1 className="mini">⚽ Penalty Shootout</h1>}
+      {screen === "game" && <h1 className="mini">Penalty Shootout</h1>}
 
       {screen === "menu" && (
         <section className="menu">
           <header className="hero">
-            <button className="musicbtn" onClick={toggleMusic} aria-pressed={musicOn && !mute}>{musicOn && !mute ? "♪ Music on" : "♪ Music off"}</button>
+            <button className="musicbtn" onClick={toggleMusic} aria-pressed={musicOn && !mute}><Icon name={musicOn && !mute ? "music" : "volume-x"} size={14} /> {musicOn && !mute ? "Music on" : "Music off"}</button>
             <HeroBall />
             <h1><span className="l1">Penalty</span><span className="l2">Shootout</span></h1>
-            <p className="tag">Pick a nation. Beat the keeper. <b>Win the World Cup.</b></p>
+            <p className="tag">Pick a nation. Beat the keeper. <b>Win the shootout.</b></p>
           </header>
 
           <h2 className="sec">Choose your mode</h2>
@@ -1889,7 +2023,7 @@ export default function App() {
             size="lg"
             index={Math.max(0, MODES.findIndex((m) => m.id === mode))}
             onChange={(i) => setMode(MODES[i].id)}
-            slides={MODES.map((m) => ({ key: m.id, node: <><i>{m.icon}</i><b>{m.name}</b><span>{m.desc}</span></> }))}
+            slides={MODES.map((m) => ({ key: m.id, node: <><Icon name={m.icon} size={38} /><b>{m.name}</b><span>{m.desc}</span></> }))}
           />
 
           <h2 className="sec">Difficulty</h2>
@@ -1911,9 +2045,12 @@ export default function App() {
               key: t.name,
               node: (
                 <>
-                  <span className="bigkit"><i style={{ background: kitBg(t) }} /><b style={{ background: t.shorts }} /></span>
+                  <Flag name={t.name} />
+                  <span className="kitrow"><KitPiece t={t} part="shirt" /><KitPiece t={t} part="shorts" /></span>
                   <b>{t.name}</b>
-                  <span>{WC_TITLES[t.name] ? `🏆 ${WC_TITLES[t.name]} World Cup${WC_TITLES[t.name] > 1 ? "s" : ""}` : "Chasing a first title"}</span>
+                  <span className="stars" aria-label={`${WC_TITLES[t.name] ?? 0} World Cup titles`}>
+                    {Array.from({ length: WC_TITLES[t.name] ?? 0 }, (_, i) => <Star key={i} />)}
+                  </span>
                 </>
               ),
             }))}
@@ -1928,7 +2065,7 @@ export default function App() {
 
           <div className="cta">
             <button className="restart big" onClick={() => startGame()}>{mode === "worldcup" ? "Start the World Cup" : "Kick off!"}</button>
-            {installEvt && <button className="install" onClick={install}>📲 Install as an app</button>}
+            {installEvt && <button className="install" onClick={install}><Icon name="download" size={16} /> Install as an app</button>}
             {!installEvt && iosHint && <p className="small">On iPhone: tap Share, then “Add to Home Screen” to install.</p>}
           </div>
           <p className="small foot">Made with React, TypeScript and Vite · works offline once loaded</p>
@@ -1937,7 +2074,7 @@ export default function App() {
 
       <div style={{ display: screen === "game" ? "block" : "none" }}>
         <div className="hud">
-          {mode === "worldcup" && <div className="roundbar">🏆 {ROUNDS[cup.current.round]} · vs {g0.cpuTeam.name}</div>}
+          {mode === "worldcup" && <div className="roundbar"><Icon name="trophy" size={16} /> {ROUNDS[cup.current.round]} · vs {g0.cpuTeam.name}</div>}
           {versus(mode) ? (
             <div className="vs">
               <div className="vsrow"><span className="who">You</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
@@ -1952,8 +2089,8 @@ export default function App() {
             </>
           )}
           <button className="tool" onClick={() => setScreen("menu")} aria-label="Back to menu">Menu</button>
-          {canVibrate && <button className="tool" onClick={toggleVib} aria-label={vib ? "Vibration on" : "Vibration off"}>{vib ? "📳" : "📴"}</button>}
-          <button className="tool" onClick={toggleMute} aria-label={mute ? "Unmute" : "Mute"}>{mute ? "🔇" : "🔊"}</button>
+          {canVibrate && <button className="tool" onClick={toggleVib} aria-label={vib ? "Vibration on" : "Vibration off"}><Icon name={vib ? "vibrate" : "vibrate-off"} size={18} /></button>}
+          <button className="tool" onClick={toggleMute} aria-label={mute ? "Unmute" : "Mute"}><Icon name={mute ? "volume-x" : "volume-2"} size={18} /></button>
         </div>
 
         <div className="stage">
@@ -1968,7 +2105,7 @@ export default function App() {
           {banner && <div className={`banner ${banner.tone}`}>{banner.text}</div>}
           {finish && (
             <div className="overlay">
-              {finish.trophy && <div className="trophy" aria-hidden="true">🏆</div>}
+              {finish.trophy && <div className="trophy" aria-hidden="true"><Icon name="trophy" size={76} /></div>}
               <h2>{finish.title}</h2>
               <p>{finish.detail}</p>
               {finish.newBest && <p className="best">New high score!</p>}
@@ -1976,7 +2113,7 @@ export default function App() {
               {mode === "vs" && <p className="record">{scores.vs.w} {scores.vs.w === 1 ? "win" : "wins"} · {scores.vs.l} {scores.vs.l === 1 ? "loss" : "losses"}</p>}
               <div className="row">
                 {finish.next
-                  ? <button className="restart" onClick={() => startGame(true)}>{finish.next}</button>
+                  ? <button className="restart" onClick={() => startGame(true)}>{finish.next} <Icon name="arrow-right" size={18} /></button>
                   : <button className="restart" onClick={() => startGame()}>{mode === "worldcup" ? "New tournament" : "Play again"}</button>}
                 <button className="tool" onClick={() => setScreen("menu")}>Menu</button>
               </div>
@@ -1987,7 +2124,7 @@ export default function App() {
         <div className="curve" role="group" aria-label="Shot curve">
           {([-1, 0, 1] as const).map((c) => (
             <button key={c} className={curve === c ? "on" : ""} onClick={() => chooseCurve(c)}>
-              {c === -1 ? "↰ Swerve left" : c === 1 ? "Swerve right ↱" : "Straight"}
+              {c === -1 ? <><Icon name="corner-up-left" size={16} /> Swerve left</> : c === 1 ? <>Swerve right <Icon name="corner-up-right" size={16} /></> : "Straight"}
             </button>
           ))}
         </div>

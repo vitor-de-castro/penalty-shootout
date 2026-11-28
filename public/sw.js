@@ -1,4 +1,4 @@
-const CACHE = "ps-v10";
+const CACHE = "ps-v11";
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
