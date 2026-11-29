@@ -466,53 +466,42 @@ function roar(strength: number) {
 }
 
 const sfx = {
-  // Referee's whistle (pealess, like the ones referees use today): a steady, piercing sound from two
-  // tones around 3.7 and 4.3 kHz with a little vibrato, a breath of air and a quick start
+  // Referee's pea whistle: ~2.9 kHz with the fast trill of the pea and some breath
   whistle() {
     const c = ac();
     if (!c || muted) return;
     const t = c.currentTime;
-    const dur = 0.5;
+    const dur = 0.55;
     const out = c.createGain();
     out.gain.setValueAtTime(0.0001, t);
-    out.gain.exponentialRampToValueAtTime(0.22, t + 0.012);
-    out.gain.setValueAtTime(0.2, t + dur - 0.07);
+    out.gain.exponentialRampToValueAtTime(0.2, t + 0.03);
+    out.gain.setValueAtTime(0.2, t + dur - 0.1);
     out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    out.connect(c.destination);
-    const vib = c.createOscillator();
-    vib.frequency.value = 6.5;
-    const tones: [number, number, number][] = [[3720, 0.55, 9], [4310, 0.4, 9], [2900, 0.12, 6]]; // frequency, level, filter Q
-    for (const [f, level, q] of tones) {
+    const trill = c.createGain();
+    trill.gain.value = 0.7;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 38;
+    const lfoDepth = c.createGain();
+    lfoDepth.gain.value = 0.3;
+    lfo.connect(lfoDepth).connect(trill.gain);
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 3000;
+    bp.Q.value = 5;
+    for (const f of [2880, 2915]) {
       const osc = c.createOscillator();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(f * 0.95, t);
-      osc.frequency.exponentialRampToValueAtTime(f, t + 0.03);
-      osc.frequency.linearRampToValueAtTime(f * 0.97, t + dur);
-      const depth = c.createGain();
-      depth.gain.value = 14;
-      vib.connect(depth).connect(osc.frequency);
-      const bp = c.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.value = f;
-      bp.Q.value = q;
-      const g = c.createGain();
-      g.gain.value = level;
-      osc.connect(bp).connect(g).connect(out);
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(2600, t);
+      osc.frequency.linearRampToValueAtTime(f, t + 0.06);
+      osc.frequency.linearRampToValueAtTime(f * 0.985, t + dur);
+      osc.connect(bp);
       osc.start(t);
       osc.stop(t + dur + 0.05);
     }
-    vib.start(t);
-    vib.stop(t + dur + 0.05);
-    const air = c.createBufferSource();
-    air.buffer = noiseBuffer(c, dur);
-    const airBp = c.createBiquadFilter();
-    airBp.type = "bandpass";
-    airBp.frequency.value = 4000;
-    airBp.Q.value = 1.4;
-    const airG = c.createGain();
-    airG.gain.value = 0.12;
-    air.connect(airBp).connect(airG).connect(out);
-    air.start(t);
+    bp.connect(trill).connect(out).connect(c.destination);
+    lfo.start(t);
+    lfo.stop(t + dur + 0.05);
+    noise(dur, 0.05, "bandpass", 3300, 0.03);
   },
   kick() { noise(0.09, 0.5, "lowpass", 500); tone(160, 0.14, "sine", 0.5, 45); },
   net() { noise(0.35, 0.12, "bandpass", 1800, 0.01); tone(95, 0.14, "sine", 0.4, 55); },
@@ -1246,29 +1235,44 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
-const CUP_BODY = "M22 102 C24 94 27 90 27 84 C28 74 17 66 17 54 C17 46 23 42 26 40 L38 40 C41 42 47 46 47 54 C47 66 36 74 37 84 C37 90 40 94 42 102 Z";
+// The FIFA World Cup, cartoonised: the golden globe held up by two spiralling figures, on a base
+// with malachite green bands. One set of shapes drives both the SVG icon and the canvas version.
+const CUP_BODY = "M20 100 C22 92 25 88 25 82 C22 72 14 66 12 53 C10 45 12 38 16 33 L22 40 C26 46 34 46 38 40 L44 33 C48 38 50 45 48 53 C46 66 38 72 35 82 C35 88 38 92 40 100 Z";
+const CUP_BLOBS = [
+  "M19 13 C23 10 28 13 27 18 C26 22 29 25 27 30 C25 34 21 32 21 28 C20 24 15 22 17 18 Z",
+  "M34 10 C38 8 43 11 41 15 C39 18 42 21 39 24 C35 26 33 21 34 17 Z",
+  "M36 30 C40 27 44 30 42 34 C40 37 36 35 36 30 Z",
+];
+const CUP_ARMS = "M16 33 C20 42 24 54 25 66 M44 33 C40 42 36 54 35 66";
+const CUP_BASE = [
+  { d: "M20 100 H40 L41 108 H19 Z", green: true },
+  { d: "M18 108 H42 V111 H18 Z", green: false },
+  { d: "M18 111 H42 L45 124 H15 Z", green: true },
+  { d: "M15 124 H45 V126 H15 Z", green: false },
+];
 
-// The FIFA World Cup: two figures holding up the globe, on a base with two green malachite bands
 function Cup({ size = 40 }: { size?: number }) {
   return (
-    <svg className="cup" width={size / 2} height={size} viewBox="0 0 64 128" aria-hidden="true">
+    <svg className="cup" width={(size * 48) / 124} height={size} viewBox="6 3 48 124" aria-hidden="true">
       <defs>
         <linearGradient id="wcGold" x1="0" x2="1" y1="0" y2="0">
           <stop offset="0" stopColor="#a86a0c" /><stop offset=".3" stopColor="#fde68a" /><stop offset=".6" stopColor="#f5b301" /><stop offset="1" stopColor="#8a540a" />
         </linearGradient>
-        <radialGradient id="wcGlobe" cx=".38" cy=".3" r=".85">
+        <radialGradient id="wcGlobe" cx=".35" cy=".3" r=".85">
           <stop offset="0" stopColor="#fff6c2" /><stop offset=".45" stopColor="#f5b301" /><stop offset="1" stopColor="#8a540a" />
         </radialGradient>
+        <linearGradient id="wcGreen" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#07452a" /><stop offset=".4" stopColor="#1aa26a" /><stop offset="1" stopColor="#06402a" />
+        </linearGradient>
       </defs>
-      <path d={CUP_BODY} fill="url(#wcGold)" stroke="#6b4204" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M27 84 C29 72 23 62 22 53 M37 84 C35 72 41 62 42 53" fill="none" stroke="#fff3b0" strokeWidth="1.3" opacity=".6" strokeLinecap="round" />
-      <circle cx="32" cy="24" r="15" fill="url(#wcGlobe)" stroke="#6b4204" strokeWidth="1.2" />
-      <ellipse cx="32" cy="24" rx="6.5" ry="15" fill="none" stroke="#6b4204" strokeWidth=".8" opacity=".45" />
-      <path d="M17.4 19 Q32 24 46.6 19 M17.4 29 Q32 34 46.6 29" fill="none" stroke="#6b4204" strokeWidth=".8" opacity=".45" />
-      <rect x="21" y="102" width="22" height="5" fill="#0f7a4b" stroke="#07452a" strokeWidth=".8" />
-      <rect x="20" y="107" width="24" height="3" fill="url(#wcGold)" stroke="#6b4204" strokeWidth=".8" />
-      <rect x="21" y="110" width="22" height="5" fill="#0f7a4b" stroke="#07452a" strokeWidth=".8" />
-      <rect x="18" y="115" width="28" height="9" rx="1.5" fill="url(#wcGold)" stroke="#6b4204" strokeWidth="1" />
+      <circle cx="30" cy="24" r="21" fill="url(#wcGlobe)" stroke="#6b4204" strokeWidth="1.3" />
+      {CUP_BLOBS.map((d) => <path key={d} d={d} fill="#9a5f08" opacity=".55" />)}
+      <ellipse cx="22" cy="14" rx="5" ry="3" fill="#fffbe0" opacity=".65" transform="rotate(-30 22 14)" />
+      <path d={CUP_BODY} fill="url(#wcGold)" stroke="#6b4204" strokeWidth="1.3" strokeLinejoin="round" />
+      <circle cx="30" cy="48" r="3.6" fill="url(#wcGold)" stroke="#6b4204" strokeWidth="1" />
+      <path d={CUP_ARMS} fill="none" stroke="#6b4204" strokeWidth="1" opacity=".6" strokeLinecap="round" />
+      <path d="M26 82 C24 72 18 66 16 54" fill="none" stroke="#fff3b0" strokeWidth="1.4" opacity=".6" strokeLinecap="round" />
+      {CUP_BASE.map((p) => <path key={p.d} d={p.d} fill={p.green ? "url(#wcGreen)" : "url(#wcGold)"} stroke={p.green ? "#07452a" : "#6b4204"} strokeWidth=".9" strokeLinejoin="round" />)}
     </svg>
   );
 }
@@ -1277,28 +1281,35 @@ function drawCup(ctx: CanvasRenderingContext2D, cx: number, bottom: number, h: n
   ctx.save();
   ctx.translate(cx, bottom);
   ctx.rotate(sway);
-  ctx.scale(h / 124, h / 124);
-  ctx.translate(-32, -124);
-  const gold = ctx.createLinearGradient(14, 0, 50, 0);
+  ctx.scale(h / 126, h / 126);
+  ctx.translate(-30, -126);
+  const gold = ctx.createLinearGradient(12, 0, 48, 0);
   gold.addColorStop(0, "#a86a0c"); gold.addColorStop(0.3, "#fde68a"); gold.addColorStop(0.6, "#f5b301"); gold.addColorStop(1, "#8a540a");
+  const green = ctx.createLinearGradient(15, 0, 45, 0);
+  green.addColorStop(0, "#07452a"); green.addColorStop(0.4, "#1aa26a"); green.addColorStop(1, "#06402a");
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#6b4204";
-  ctx.lineWidth = 1.2;
-  const body = new Path2D(CUP_BODY);
-  ctx.fillStyle = gold; ctx.fill(body); ctx.stroke(body);
-  const globe = ctx.createRadialGradient(26, 17, 1, 32, 24, 17);
+  ctx.lineWidth = 1.3;
+  const globe = ctx.createRadialGradient(23, 17, 1, 30, 24, 21);
   globe.addColorStop(0, "#fff6c2"); globe.addColorStop(0.45, "#f5b301"); globe.addColorStop(1, "#8a540a");
   ctx.fillStyle = globe;
-  ctx.beginPath(); ctx.arc(32, 24, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.globalAlpha = 0.45; ctx.lineWidth = 0.8;
-  ctx.beginPath(); ctx.ellipse(32, 24, 6.5, 15, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(17.4, 19); ctx.quadraticCurveTo(32, 24, 46.6, 19); ctx.moveTo(17.4, 29); ctx.quadraticCurveTo(32, 34, 46.6, 29); ctx.stroke();
-  ctx.globalAlpha = 1; ctx.lineWidth = 1;
-  const band = (x: number, y: number, w: number, hh: number, fill: string | CanvasGradient, line: string) => { ctx.fillStyle = fill; ctx.fillRect(x, y, w, hh); ctx.strokeStyle = line; ctx.strokeRect(x, y, w, hh); };
-  band(21, 102, 22, 5, "#0f7a4b", "#07452a");
-  band(20, 107, 24, 3, gold, "#6b4204");
-  band(21, 110, 22, 5, "#0f7a4b", "#07452a");
-  band(18, 115, 28, 9, gold, "#6b4204");
+  ctx.beginPath(); ctx.arc(30, 24, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#9a5f08"; ctx.globalAlpha = 0.55;
+  for (const d of CUP_BLOBS) ctx.fill(new Path2D(d));
+  ctx.globalAlpha = 0.65; ctx.fillStyle = "#fffbe0";
+  ctx.beginPath(); ctx.ellipse(22, 14, 5, 3, -Math.PI / 6, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+  const body = new Path2D(CUP_BODY);
+  ctx.fillStyle = gold; ctx.fill(body); ctx.stroke(body);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(30, 48, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.globalAlpha = 0.6; ctx.stroke(new Path2D(CUP_ARMS)); ctx.globalAlpha = 1;
+  ctx.lineWidth = 0.9;
+  for (const p of CUP_BASE) {
+    const path = new Path2D(p.d);
+    ctx.fillStyle = p.green ? green : gold; ctx.strokeStyle = p.green ? "#07452a" : "#6b4204";
+    ctx.fill(path); ctx.stroke(path);
+  }
   ctx.restore();
 }
 
@@ -1387,7 +1398,7 @@ function HowTo({ onClose, onConfirm }: { onClose: () => void; onConfirm?: () => 
         <ol className="steps">
           <li>
             <Icon name="target" size={28} />
-            <div><b>1. Aim</b><p>Move the mouse over the goal, or drag your finger, then click (or lift your finger) to lock the target. On a keyboard: arrow keys, then Space.</p></div>
+            <div><b>1. Aim</b><p>Touch or click the pitch itself, the green area where the goal is. Touching outside it does nothing. Move the mouse over the goal, or drag your finger, then click (or lift your finger) to lock the target. On a keyboard: arrow keys, then Space.</p></div>
           </li>
           <li>
             <Icon name="zap" size={28} />
@@ -1553,6 +1564,7 @@ export default function App() {
   const [vib, setVib] = useState(() => load("ps-vib") !== "0");
   const [diff, setDiff] = useState<DiffId>(() => { const d = load("ps-diff"); return d === "easy" || d === "hard" ? d : "normal"; });
   const [help, setHelp] = useState<"menu" | "start" | null>(null);
+  const [tip, setTip] = useState(() => load("ps-tip") !== "1");
   const [musicOn, setMusicOn] = useState(() => load("ps-music") !== "0");
   const [installEvt, setInstallEvt] = useState<InstallEvent | null>(null);
   const cup = useRef<{ round: number; opps: Team[] }>({ round: 0, opps: [] });
@@ -1915,7 +1927,14 @@ export default function App() {
     let over = false;
     if (s.mode === "shots") over = s.yourHist.length >= TOTAL_SHOTS;
     else if (s.mode === "survival") over = s.outcome !== "goal";
-    else if (s.turn === "cpu") over = s.cpuHist.length >= TOTAL_SHOTS && s.you !== s.cpu; // sudden death if level
+    else {
+      if (s.turn === "cpu") over = s.cpuHist.length >= TOTAL_SHOTS && s.you !== s.cpu; // sudden death if level
+      // Decided early: the trailing side can no longer catch up within the five regulation kicks
+      if (!over && Math.max(s.yourHist.length, s.cpuHist.length) <= TOTAL_SHOTS) {
+        const remY = TOTAL_SHOTS - s.yourHist.length, remC = TOTAL_SHOTS - s.cpuHist.length;
+        if (s.you > s.cpu + remC || s.cpu > s.you + remY) over = true;
+      }
+    }
     if (over) { finishGame(); return; }
     if (versus(s.mode)) s.turn = s.turn === "you" ? "cpu" : "you";
     s.takerIdx = (s.turn === "you" ? s.yourHist.length : s.cpuHist.length + 2) % NUMBERS.length;
@@ -2047,6 +2066,7 @@ export default function App() {
 
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     ac(); // unlock audio on the first tap
+    if (tip) { setTip(false); store("ps-tip", "1"); }
     const s = g.current;
     if (s.phase === "power") { shoot(powerAt(performance.now(), s.t0)); return; }
     if (s.phase === "save") { chooseDive(toCanvas(e, false)); return; }
@@ -2193,14 +2213,14 @@ export default function App() {
             <HeroBall />
             <h1 className="logo">
               <span className="sr">Penalty Shootout</span>
-              <svg viewBox="0 0 420 200" aria-hidden="true">
+              <svg viewBox="0 0 420 200" overflow="visible" aria-hidden="true">
                 <defs>
                   <linearGradient id="logoGold" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0" stopColor="#fef08a" /><stop offset=".55" stopColor="#facc15" /><stop offset="1" stopColor="#f59e0b" />
                   </linearGradient>
                 </defs>
-                <text className="t1" x="14" y="88" textLength="392" lengthAdjust="spacingAndGlyphs">PENALTY</text>
-                <text className="t2" x="14" y="182" textLength="392" lengthAdjust="spacingAndGlyphs">SHOOTOUT</text>
+                <text className="t1" x="22" y="88" textLength="350" lengthAdjust="spacingAndGlyphs">PENALTY</text>
+                <text className="t2" x="22" y="182" textLength="350" lengthAdjust="spacingAndGlyphs">SHOOTOUT</text>
               </svg>
             </h1>
             <p className="tag">Pick a nation. Beat the keeper. <b>Win the shootout.</b></p>
@@ -2288,7 +2308,7 @@ export default function App() {
           <button className="tool" onClick={toggleMute} aria-label={mute ? "Unmute" : "Mute"}><Icon name={mute ? "volume-x" : "volume-2"} size={18} /></button>
         </div>
 
-        <div className="stage">
+        <div className={`stage ${tip ? "tipping" : ""}`}>
           <canvas
             ref={canvasRef}
             onPointerMove={onMove}
@@ -2297,6 +2317,12 @@ export default function App() {
             onPointerCancel={() => { aiming.current = false; }}
             aria-label="Penalty pitch. Click to aim, then click again to stop the power meter and shoot."
           />
+          {tip && !finish && (
+            <div className="tip" aria-hidden="true">
+              <span className="ring" />
+              <p>Touch the pitch to aim, then touch again to shoot</p>
+            </div>
+          )}
           {banner && <div className={`banner ${banner.tone}`}>{banner.text}</div>}
           {finish && (
             <div className={`overlay ${finish.trophy ? "champ" : ""}`}>

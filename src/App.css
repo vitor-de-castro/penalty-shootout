@@ -64,7 +64,7 @@ canvas { width: 100%; height: auto; display: block; border-radius: 12px; cursor:
   .game { padding: 8px 8px 24px; }
   h1 { font-size: 1.4rem; margin-bottom: 4px; }
   .hud { gap: 6px 8px; margin-bottom: 8px; }
-  .score { font-size: .95rem; }
+  .score { font-size: .9rem; }
   .dots { gap: 4px; }
   .dot { width: 10px; height: 10px; }
   .tool { padding: 5px 8px; font-size: .8rem; }
@@ -190,7 +190,7 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .heroball { width: 78px !important; height: 78px !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .logo { margin: 0; position: relative; z-index: 1; }
-.logo svg { display: block; width: min(100%, 500px); height: auto; margin: 0 auto; filter: drop-shadow(0 5px 0 #0b2e1a) drop-shadow(0 12px 12px rgba(0,0,0,.45)); }
+.logo svg { display: block; width: min(100%, 340px); height: auto; margin: 0 auto; filter: drop-shadow(0 5px 0 #0b2e1a) drop-shadow(0 12px 12px rgba(0,0,0,.45)); }
 .logo text { font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-size: 100px; font-style: italic; stroke: #0b2e1a; stroke-width: 9px; paint-order: stroke fill; stroke-linejoin: round; }
 .logo .t1 { fill: #f8fafc; }
 .logo .t2 { fill: url(#logoGold); }
@@ -226,3 +226,18 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .modal .sec::before, .modal .sec::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, rgba(253,224,71,.5)); }
 .modal .sec::after { background: linear-gradient(270deg, transparent, rgba(253,224,71,.5)); }
 .modal .modes { max-width: none; text-align: left; font-size: .8rem; }
+
+@media (max-width: 520px) {
+  .logo svg { width: min(78%, 250px); }
+  .hero { padding: 12px 10px 12px; }
+  .heroball { width: 60px !important; height: 60px !important; }
+}
+.tip { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); width: min(86%, 340px); text-align: center; pointer-events: none; z-index: 3; }
+.tip p { margin: 0; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.72); border: 1px solid #facc15; color: #fef9c3; font-weight: 700; font-size: .9rem; }
+.tip .ring { display: none; width: 44px; height: 44px; margin: 0 auto 8px; border-radius: 50%; border: 3px solid #facc15; animation: tipPulse 1.3s ease-out infinite; }
+.stage.tipping canvas { outline: 3px solid #facc15; outline-offset: -3px; animation: tipGlow 1.6s ease-in-out infinite; }
+@keyframes tipPulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes tipGlow { 50% { outline-color: rgba(250,204,21,.25); } }
+@media (prefers-reduced-motion: reduce) { .tip .ring, .stage.tipping canvas { animation: none; } }
+
+.logo svg { overflow: visible; }
