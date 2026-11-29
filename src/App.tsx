@@ -24,7 +24,7 @@ type Phase = "aim" | "power" | "save" | "runup" | "flight" | "result" | "done";
 type Outcome = "goal" | "saved" | "missed" | "post" | "bar";
 type Point = { x: number; y: number };
 
-interface Team { squad: Player[]; name: string; shirt: string; shorts: string; socks: string; num: string; keeper: string; stripe?: string }
+interface Team { squad: Player[]; name: string; shirt: string; shorts: string; socks: string; num: string; keeper: string; stripe?: string; check?: string }
 type DiveKind = "low" | "high" | "jump" | "stay";
 interface Dive { x: number; y: number; rot: number; wide: boolean; kind: DiveKind }
 interface Player { n: number; skin: string; hair: string; style: "short" | "long" | "afro" | "buzz" | "bald"; boots: string; h: number }
@@ -146,6 +146,26 @@ const SQUADS: Record<string, Player[]> = {
     [SK.latino, HAIR.black, "long", "#e5e7eb", 1.17], [SK.latino, HAIR.black, "short", "#2563eb", 1.1],
     [SK.latino, HAIR.dark, "short", "#111827", 1.12], [SK.latino, HAIR.black, "buzz", "#22c55e", 1.15],
   ]),
+  Senegal: squad([
+    [SK.dark, HAIR.black, "buzz", "#111827", 1.16], [SK.brown, HAIR.black, "short", "#f97316", 1.18],
+    [SK.dark, HAIR.black, "short", "#e5e7eb", 1.2], [SK.dark, HAIR.black, "afro", "#2563eb", 1.14],
+    [SK.brown, HAIR.black, "bald", "#111827", 1.16], [SK.dark, HAIR.black, "buzz", "#22c55e", 1.19],
+  ]),
+  Uruguay: squad([
+    [SK.olive, HAIR.black, "short", "#111827", 1.15], [SK.light, HAIR.brown, "short", "#f97316", 1.17],
+    [SK.tan, HAIR.dark, "buzz", "#e5e7eb", 1.2], [SK.fair, HAIR.chestnut, "short", "#2563eb", 1.13],
+    [SK.olive, HAIR.black, "long", "#111827", 1.15], [SK.light, HAIR.dark, "short", "#22c55e", 1.18],
+  ]),
+  Croatia: squad([
+    [SK.fair, HAIR.brown, "short", "#111827", 1.18], [SK.light, HAIR.blond, "short", "#f97316", 1.2],
+    [SK.fair, HAIR.chestnut, "buzz", "#e5e7eb", 1.22], [SK.light, HAIR.dark, "short", "#2563eb", 1.16],
+    [SK.fair, HAIR.blond, "long", "#111827", 1.18], [SK.light, HAIR.brown, "buzz", "#22c55e", 1.21],
+  ]),
+  Colombia: squad([
+    [SK.latino, HAIR.black, "short", "#111827", 1.12], [SK.latino, HAIR.dark, "long", "#f97316", 1.14],
+    [SK.tan, HAIR.black, "buzz", "#e5e7eb", 1.17], [SK.latino, HAIR.black, "short", "#2563eb", 1.1],
+    [SK.tan, HAIR.dark, "short", "#111827", 1.12], [SK.latino, HAIR.black, "buzz", "#22c55e", 1.15],
+  ]),
   Spain: squad([
     [SK.olive, HAIR.black, "short", "#111827", 1.15], [SK.light, HAIR.brown, "short", "#f97316", 1.17],
     [SK.olive, HAIR.black, "buzz", "#e5e7eb", 1.2], [SK.tan, HAIR.dark, "long", "#2563eb", 1.13],
@@ -167,11 +187,15 @@ const TEAMS_RAW: Team[] = [
   { name: "Japan", squad: SQUADS.Japan, shirt: "#172554", shorts: "#172554", socks: "#172554", num: "#f8fafc", keeper: "#f97316" },
   { name: "Morocco", squad: SQUADS.Morocco, shirt: "#c1272d", shorts: "#14532d", socks: "#c1272d", num: "#f8fafc", keeper: "#f97316" },
   { name: "Mexico", squad: SQUADS.Mexico, shirt: "#15803d", shorts: "#f8fafc", socks: "#dc2626", num: "#f8fafc", keeper: "#f97316" },
+  { name: "Senegal", squad: SQUADS.Senegal, shirt: "#f8fafc", shorts: "#15803d", socks: "#15803d", num: "#15803d", keeper: "#f97316" },
+  { name: "Uruguay", squad: SQUADS.Uruguay, shirt: "#60b5e8", shorts: "#111827", socks: "#111827", num: "#111827", keeper: "#f97316" },
+  { name: "Croatia", squad: SQUADS.Croatia, shirt: "#f8fafc", check: "#dc2626", shorts: "#f8fafc", socks: "#1e3a8a", num: "#1e3a8a", keeper: "#f97316" },
+  { name: "Colombia", squad: SQUADS.Colombia, shirt: "#facc15", shorts: "#1e3a8a", socks: "#dc2626", num: "#1d4ed8", keeper: "#f97316" },
 ];
 
 // World Cup titles (Spain won its second in 2026). Teams are listed from most titles to fewest,
 // so the first one, Brazil, is the default pick.
-const WC_TITLES: Record<string, number> = { Brazil: 5, Germany: 4, Italy: 4, Argentina: 3, France: 2, Spain: 2, England: 1 };
+const WC_TITLES: Record<string, number> = { Brazil: 5, Germany: 4, Italy: 4, Argentina: 3, France: 2, Spain: 2, Uruguay: 2, England: 1 };
 const TEAMS: Team[] = [...TEAMS_RAW].sort((a, b) => (WC_TITLES[b.name] ?? 0) - (WC_TITLES[a.name] ?? 0));
 
 /* ---------- kits that never clash ---------- */
@@ -189,7 +213,7 @@ function keeperKit(def: Team, att: Team): string {
   const key = `${def.name}|${att.name}|${att.shirt}`;
   const hit = keeperMemo.get(key);
   if (hit) return hit;
-  const score = (c: string) => Math.min(colourDist(c, att.shirt), colourDist(c, att.stripe ?? att.shirt), colourDist(c, att.shorts) + 40);
+  const score = (c: string) => Math.min(colourDist(c, att.shirt), colourDist(c, att.stripe ?? att.check ?? att.shirt), colourDist(c, att.shorts) + 40);
   const options = [def.keeper, ...KEEPER_COLOURS];
   const best = options.find((c) => score(c) >= 115) ?? options.reduce((a, b) => (score(b) > score(a) ? b : a));
   keeperMemo.set(key, best);
@@ -200,8 +224,8 @@ function keeperKit(def: Team, att: Team): string {
 function awayKit(t: Team, vs: Team): Team {
   if (colourDist(t.shirt, vs.shirt) >= 105) return t;
   const away: Team[] = [
-    { ...t, stripe: undefined, shirt: "#f8fafc", shorts: t.shirt, socks: t.shirt, num: "#111827" },
-    { ...t, stripe: undefined, shirt: "#111827", shorts: "#f8fafc", socks: "#111827", num: "#f8fafc" },
+    { ...t, stripe: undefined, check: undefined, shirt: "#f8fafc", shorts: t.shirt, socks: t.shirt, num: "#111827" },
+    { ...t, stripe: undefined, check: undefined, shirt: "#111827", shorts: "#f8fafc", socks: "#111827", num: "#f8fafc" },
   ];
   return away.find((a) => colourDist(a.shirt, vs.shirt) >= 130) ?? away[1];
 }
@@ -318,7 +342,6 @@ function loadScores(): Scores {
 let actx: AudioContext | null = null;
 let muted = false;
 let ambient: GainNode | null = null;
-let reverbIR: AudioBuffer | null = null;
 
 function ac(): AudioContext | null {
   if (!actx) {
@@ -443,84 +466,53 @@ function roar(strength: number) {
 }
 
 const sfx = {
-  // Referee's pea whistle: two tones from the two chambers (about 2.8 and 3.5 kHz) that beat against
-  // each other, the pea rattling the air at ~30 Hz, a breathy chiff at the start, and a little stadium echo
+  // Referee's whistle (pealess, like the ones referees use today): a steady, piercing sound from two
+  // tones around 3.7 and 4.3 kHz with a little vibrato, a breath of air and a quick start
   whistle() {
     const c = ac();
     if (!c || muted) return;
     const t = c.currentTime;
-    const dur = 0.66;
-    const dry = c.createGain();
-    const wet = c.createGain();
-    dry.gain.value = 0.75;
-    wet.gain.value = 0.3;
-    const verb = c.createConvolver();
-    if (!reverbIR || reverbIR.sampleRate !== c.sampleRate) {
-      const n = Math.floor(c.sampleRate * 1.2);
-      reverbIR = c.createBuffer(2, n, c.sampleRate);
-      for (let ch = 0; ch < 2; ch++) {
-        const d = reverbIR.getChannelData(ch);
-        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8);
-      }
-    }
-    verb.buffer = reverbIR;
+    const dur = 0.5;
     const out = c.createGain();
     out.gain.setValueAtTime(0.0001, t);
-    out.gain.exponentialRampToValueAtTime(0.2, t + 0.03);
-    out.gain.setValueAtTime(0.2, t + 0.16);
-    out.gain.exponentialRampToValueAtTime(0.16, t + dur - 0.14);
+    out.gain.exponentialRampToValueAtTime(0.22, t + 0.012);
+    out.gain.setValueAtTime(0.2, t + dur - 0.07);
     out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    out.connect(dry).connect(c.destination);
-    out.connect(verb).connect(wet).connect(c.destination);
-    // the pea: fast, slightly uneven amplitude flutter
-    const flutter = c.createGain();
-    flutter.gain.value = 0.62;
-    const pea = c.createOscillator();
-    pea.frequency.value = 29;
-    const peaDepth = c.createGain();
-    peaDepth.gain.value = 0.38;
-    pea.connect(peaDepth).connect(flutter.gain);
-    const drift = c.createOscillator(); // slow wander of the player's breath
-    drift.frequency.value = 5.3;
-    const driftDepth = c.createGain();
-    driftDepth.gain.value = 0.1;
-    drift.connect(driftDepth).connect(flutter.gain);
-    flutter.connect(out);
-    const voices: [number, number, number][] = [[2840, 0.8, 38], [3510, 0.45, 46], [5680, 0.1, 30]]; // frequency, level, wobble
-    for (const [f, level, wobble] of voices) {
+    out.connect(c.destination);
+    const vib = c.createOscillator();
+    vib.frequency.value = 6.5;
+    const tones: [number, number, number][] = [[3720, 0.55, 9], [4310, 0.4, 9], [2900, 0.12, 6]]; // frequency, level, filter Q
+    for (const [f, level, q] of tones) {
       const osc = c.createOscillator();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(f * 0.93, t);
-      osc.frequency.exponentialRampToValueAtTime(f, t + 0.07); // the pitch rises as the air gets going
-      osc.frequency.linearRampToValueAtTime(f * 0.99, t + dur);
-      const fm = c.createGain(); // the pea also shakes the pitch
-      fm.gain.value = wobble;
-      pea.connect(fm).connect(osc.frequency);
+      osc.type = "square";
+      osc.frequency.setValueAtTime(f * 0.95, t);
+      osc.frequency.exponentialRampToValueAtTime(f, t + 0.03);
+      osc.frequency.linearRampToValueAtTime(f * 0.97, t + dur);
+      const depth = c.createGain();
+      depth.gain.value = 14;
+      vib.connect(depth).connect(osc.frequency);
+      const bp = c.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = f;
+      bp.Q.value = q;
       const g = c.createGain();
       g.gain.value = level;
-      osc.connect(g).connect(flutter);
+      osc.connect(bp).connect(g).connect(out);
       osc.start(t);
       osc.stop(t + dur + 0.05);
     }
-    pea.start(t);
-    drift.start(t);
-    pea.stop(t + dur + 0.05);
-    drift.stop(t + dur + 0.05);
-    // breath through the whistle
+    vib.start(t);
+    vib.stop(t + dur + 0.05);
     const air = c.createBufferSource();
     air.buffer = noiseBuffer(c, dur);
     const airBp = c.createBiquadFilter();
     airBp.type = "bandpass";
-    airBp.frequency.value = 3300;
-    airBp.Q.value = 2.2;
+    airBp.frequency.value = 4000;
+    airBp.Q.value = 1.4;
     const airG = c.createGain();
-    airG.gain.setValueAtTime(0.0001, t);
-    airG.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
-    airG.gain.exponentialRampToValueAtTime(0.06, t + 0.2);
-    airG.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    airG.gain.value = 0.12;
     air.connect(airBp).connect(airG).connect(out);
     air.start(t);
-    noise(0.05, 0.12, "highpass", 4500, 0.004); // the "chiff" as the blast starts
   },
   kick() { noise(0.09, 0.5, "lowpass", 500); tone(160, 0.14, "sine", 0.5, 45); },
   net() { noise(0.35, 0.12, "bandpass", 1800, 0.01); tone(95, 0.14, "sine", 0.4, 55); },
@@ -968,7 +960,7 @@ function drawKeeper(
 
 function drawTaker(
   ctx: CanvasRenderingContext2D, x: number, y: number, sc: number, swing: number, kick: number | null,
-  kit: Team, celebrate: number, p: Player, moving: boolean,
+  kit: Team, celebrate: number, p: Player, moving: boolean, lift = 0,
 ) {
   ctx.save();
   ctx.translate(x, y);
@@ -1052,6 +1044,14 @@ function drawTaker(
     ctx.fillRect(3, -96, 6, 40);
     ctx.restore();
   }
+  if (kit.check) {
+    ctx.save();
+    shirt();
+    ctx.clip();
+    ctx.fillStyle = kit.check;
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) if ((r + c) % 2 === 0) ctx.fillRect(-16 + c * 8, -96 + r * 8, 8, 8);
+    ctx.restore();
+  }
   ctx.fillStyle = kit.shorts;
   ctx.fillRect(-6, -96, 12, 4);
   ctx.font = "bold 20px system-ui";
@@ -1065,11 +1065,12 @@ function drawTaker(
   // arms: skin, short sleeve, hand
   for (const side of [-1, 1]) {
     const base = kick === null ? (side === -1 ? -aL : -aR) * 0.8 : side * 0.9;
-    const a = lerp(base, side * (Math.PI - 0.45), celebrate);
+    const a = lerp(base, side * (Math.PI - 0.45 + 0.4 * lift), celebrate);
+    const arm = 27 * (1 + 0.35 * lift);
     const sx = side * 16;
     const sy = -91;
-    const ex = sx + Math.sin(a) * 27 + side * 4 * (1 - celebrate);
-    const ey = sy + Math.cos(a) * 27;
+    const ex = sx + Math.sin(a) * arm + side * 4 * (1 - celebrate);
+    const ey = sy + Math.cos(a) * arm;
     limb(ctx, sx, sy, ex, ey, 7, p.skin);
     ctx.fillStyle = p.skin;
     ctx.beginPath(); ctx.arc(ex, ey, 4.5, 0, Math.PI * 2); ctx.fill();
@@ -1230,6 +1231,9 @@ const ICONS: Record<string, ReactNode> = {
   "chevron-left": <path d="m15 18-6-6 6-6" />,
   "chevron-right": <path d="m9 18 6-6-6-6" />,
   "arrow-right": <><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></>,
+  zap: <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />,
+  shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+  "help-circle": <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" x2="12.01" y1="17" y2="17" /></>,
   "corner-up-left": <><polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></>,
   "corner-up-right": <><polyline points="15 14 20 9 15 4" /><path d="M4 20v-7a4 4 0 0 1 4-4h12" /></>,
 };
@@ -1242,6 +1246,173 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
+const CUP_BODY = "M22 102 C24 94 27 90 27 84 C28 74 17 66 17 54 C17 46 23 42 26 40 L38 40 C41 42 47 46 47 54 C47 66 36 74 37 84 C37 90 40 94 42 102 Z";
+
+// The FIFA World Cup: two figures holding up the globe, on a base with two green malachite bands
+function Cup({ size = 40 }: { size?: number }) {
+  return (
+    <svg className="cup" width={size / 2} height={size} viewBox="0 0 64 128" aria-hidden="true">
+      <defs>
+        <linearGradient id="wcGold" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#a86a0c" /><stop offset=".3" stopColor="#fde68a" /><stop offset=".6" stopColor="#f5b301" /><stop offset="1" stopColor="#8a540a" />
+        </linearGradient>
+        <radialGradient id="wcGlobe" cx=".38" cy=".3" r=".85">
+          <stop offset="0" stopColor="#fff6c2" /><stop offset=".45" stopColor="#f5b301" /><stop offset="1" stopColor="#8a540a" />
+        </radialGradient>
+      </defs>
+      <path d={CUP_BODY} fill="url(#wcGold)" stroke="#6b4204" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M27 84 C29 72 23 62 22 53 M37 84 C35 72 41 62 42 53" fill="none" stroke="#fff3b0" strokeWidth="1.3" opacity=".6" strokeLinecap="round" />
+      <circle cx="32" cy="24" r="15" fill="url(#wcGlobe)" stroke="#6b4204" strokeWidth="1.2" />
+      <ellipse cx="32" cy="24" rx="6.5" ry="15" fill="none" stroke="#6b4204" strokeWidth=".8" opacity=".45" />
+      <path d="M17.4 19 Q32 24 46.6 19 M17.4 29 Q32 34 46.6 29" fill="none" stroke="#6b4204" strokeWidth=".8" opacity=".45" />
+      <rect x="21" y="102" width="22" height="5" fill="#0f7a4b" stroke="#07452a" strokeWidth=".8" />
+      <rect x="20" y="107" width="24" height="3" fill="url(#wcGold)" stroke="#6b4204" strokeWidth=".8" />
+      <rect x="21" y="110" width="22" height="5" fill="#0f7a4b" stroke="#07452a" strokeWidth=".8" />
+      <rect x="18" y="115" width="28" height="9" rx="1.5" fill="url(#wcGold)" stroke="#6b4204" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function drawCup(ctx: CanvasRenderingContext2D, cx: number, bottom: number, h: number, sway: number) {
+  ctx.save();
+  ctx.translate(cx, bottom);
+  ctx.rotate(sway);
+  ctx.scale(h / 124, h / 124);
+  ctx.translate(-32, -124);
+  const gold = ctx.createLinearGradient(14, 0, 50, 0);
+  gold.addColorStop(0, "#a86a0c"); gold.addColorStop(0.3, "#fde68a"); gold.addColorStop(0.6, "#f5b301"); gold.addColorStop(1, "#8a540a");
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#6b4204";
+  ctx.lineWidth = 1.2;
+  const body = new Path2D(CUP_BODY);
+  ctx.fillStyle = gold; ctx.fill(body); ctx.stroke(body);
+  const globe = ctx.createRadialGradient(26, 17, 1, 32, 24, 17);
+  globe.addColorStop(0, "#fff6c2"); globe.addColorStop(0.45, "#f5b301"); globe.addColorStop(1, "#8a540a");
+  ctx.fillStyle = globe;
+  ctx.beginPath(); ctx.arc(32, 24, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.globalAlpha = 0.45; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.ellipse(32, 24, 6.5, 15, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(17.4, 19); ctx.quadraticCurveTo(32, 24, 46.6, 19); ctx.moveTo(17.4, 29); ctx.quadraticCurveTo(32, 34, 46.6, 29); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.lineWidth = 1;
+  const band = (x: number, y: number, w: number, hh: number, fill: string | CanvasGradient, line: string) => { ctx.fillStyle = fill; ctx.fillRect(x, y, w, hh); ctx.strokeStyle = line; ctx.strokeRect(x, y, w, hh); };
+  band(21, 102, 22, 5, "#0f7a4b", "#07452a");
+  band(20, 107, 24, 3, gold, "#6b4204");
+  band(21, 110, 22, 5, "#0f7a4b", "#07452a");
+  band(18, 115, 28, 9, gold, "#6b4204");
+  ctx.restore();
+}
+
+// The players lift the trophy: fireworks, confetti and the whole squad jumping
+function Celebration({ team }: { team: Team }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current!;
+    const ctx = cv.getContext("2d")!;
+    const W = 800, H = 400, GROUND = 350;
+    const colours = [team.shirt, team.shorts, "#facc15", "#f8fafc", team.num, "#f97316"];
+    const bits = Array.from({ length: 130 }, () => ({ x: Math.random() * W, y: Math.random() * H, vy: 50 + Math.random() * 90, ph: Math.random() * 6, c: colours[Math.floor(Math.random() * colours.length)], s: 4 + Math.random() * 5 }));
+    const sparks: { x: number; y: number; vx: number; vy: number; life: number; c: string }[] = [];
+    const lineup = [team.squad[3], team.squad[1], team.squad[5], team.squad[0], team.squad[2], team.squad[4], team.squad[GK_IDX]];
+    const gkKit: Team = { ...team, shirt: team.keeper, stripe: undefined, check: undefined, shorts: "#1f2937", socks: "#e5e7eb", num: "#111827" };
+    let raf = 0, last = performance.now(), nextBurst = 0;
+    const t0 = last;
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const t = (now - t0) / 1000;
+      const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
+      sky.addColorStop(0, "#070b24"); sky.addColorStop(1, "#1d3a66");
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      // floodlight beams
+      for (const [bx, dir] of [[90, 1], [710, -1]] as const) {
+        ctx.fillStyle = "rgba(255,255,230,0.07)";
+        ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx + dir * (180 + Math.sin(t) * 30), GROUND); ctx.lineTo(bx + dir * 20, GROUND); ctx.closePath(); ctx.fill();
+      }
+      // fireworks
+      if (t >= nextBurst) {
+        nextBurst = t + 0.5 + Math.random() * 0.6;
+        const x = 120 + Math.random() * 560, y = 50 + Math.random() * 110, c = ["#fde047", "#f472b6", "#60a5fa", "#4ade80", "#fff"][Math.floor(Math.random() * 5)];
+        for (let i = 0; i < 34; i++) { const a = (i / 34) * Math.PI * 2, v = 60 + Math.random() * 90; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.1, c }); }
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 80 * dt;
+        if (p.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.min(1, p.life);
+        ctx.fillStyle = p.c;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // pitch
+      const grass = ctx.createLinearGradient(0, GROUND - 30, 0, H);
+      grass.addColorStop(0, "#14532d"); grass.addColorStop(1, "#1f7a43");
+      ctx.fillStyle = grass; ctx.fillRect(0, GROUND - 30, W, H - GROUND + 30);
+      // glow behind the trophy
+      const glow = ctx.createRadialGradient(400, 150, 10, 400, 150, 150);
+      glow.addColorStop(0, "rgba(253,224,71,0.5)"); glow.addColorStop(1, "rgba(253,224,71,0)");
+      ctx.fillStyle = glow; ctx.fillRect(250, 0, 300, 300);
+      // the squad, jumping with their arms up. The captain, #10, holds the trophy.
+      const xs = [105, 200, 295, 400, 505, 600, 695];
+      lineup.forEach((p, i) => {
+        const captain = i === 3;
+        const hop = Math.max(0, Math.sin(t * 6 + i * 1.3)) * (captain ? 16 : 26);
+        drawTaker(ctx, xs[i], GROUND + (captain ? 10 : 0) - hop, captain ? 1.15 : 1.02, 0, null, i === 6 ? gkKit : team, 1, p, false, captain ? 1 : 0);
+      });
+      const handsY = GROUND + 10 - Math.max(0, Math.sin(t * 6 + 3.9)) * 16 - 127 * 1.15;
+      drawCup(ctx, 400, handsY + 10, 150, Math.sin(t * 3) * 0.05);
+      // confetti
+      for (const b of bits) {
+        const y = (b.y + t * b.vy) % (H + 20);
+        ctx.fillStyle = b.c;
+        ctx.save();
+        ctx.translate(b.x + Math.sin(t * 2 + b.ph) * 14, y);
+        ctx.rotate(t * 3 + b.ph);
+        ctx.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2);
+        ctx.restore();
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [team]);
+  return <canvas ref={ref} className="celebration" width={800} height={400} aria-label={`${team.name} celebrate with the World Cup trophy`} />;
+}
+
+// How to play
+function HowTo({ onClose, onConfirm }: { onClose: () => void; onConfirm?: () => void }) {
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-label="How to play" onClick={onClose}>
+      <div className="card" onClick={(e) => e.stopPropagation()}>
+        <h2 className="sec">How to play</h2>
+        <ol className="steps">
+          <li>
+            <Icon name="target" size={28} />
+            <div><b>1. Aim</b><p>Move the mouse over the goal, or drag your finger, then click (or lift your finger) to lock the target. On a keyboard: arrow keys, then Space.</p></div>
+          </li>
+          <li>
+            <Icon name="zap" size={28} />
+            <div>
+              <b>2. Power</b>
+              <p>A bar fills and empties. Tap or click again to shoot while it is in the green zone. Too soft and the keeper reaches it. Too hard and it flies over the bar.</p>
+              <div className="minimeter" aria-hidden="true"><span className="zone" /><span className="needle" /></div>
+            </div>
+          </li>
+          <li>
+            <Icon name="corner-up-right" size={28} />
+            <div><b>3. Swerve (optional)</b><p>Before you shoot, choose Swerve left or Swerve right under the pitch to bend the ball.</p></div>
+          </li>
+          <li>
+            <Icon name="shield" size={28} />
+            <div><b>4. Be the keeper</b><p>In vs Computer and World Cup the computer shoots too. When it does, click where you want to dive (left, centre or right, high or low) before the timer runs out.</p></div>
+          </li>
+        </ol>
+        <p className="small modes">5 Shots: score as many of five as you can. Survival: keep scoring until you miss. vs Computer: take turns, best of five, then sudden death. World Cup: win four shootouts to be champions.</p>
+        <button className="restart" onClick={onConfirm ?? onClose}>{onConfirm ? "Got it, kick off!" : "Got it"}</button>
+      </div>
+    </div>
+  );
+}
+
 function Star() {
   return (
     <svg className="star" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -1250,31 +1421,14 @@ function Star() {
   );
 }
 
-// Simple flat flags, 3:2
-const pentagram = (cx: number, cy: number, r: number) => {
-  const p = [0, 2, 4, 1, 3].map((k) => {
-    const a = ((-90 + 72 * k) * Math.PI) / 180;
-    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
-  });
-  return p.join(" ");
-};
-const FLAGS: Record<string, ReactNode> = {
-  Brazil: <><rect width="60" height="40" fill="#009c3b" /><polygon points="30,4 56,20 30,36 4,20" fill="#ffdf00" /><circle cx="30" cy="20" r="8.5" fill="#002776" /><path d="M21.7 18.2 Q30 15.5 38.3 21.8" stroke="#fff" strokeWidth="1.6" fill="none" /></>,
-  Germany: <><rect width="60" height="14" fill="#000" /><rect y="13.3" width="60" height="13.4" fill="#dd0000" /><rect y="26.6" width="60" height="13.4" fill="#ffce00" /></>,
-  Italy: <><rect width="20" height="40" fill="#009246" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#ce2b37" /></>,
-  Argentina: <><rect width="60" height="40" fill="#74acdf" /><rect y="13.3" width="60" height="13.4" fill="#fff" /><circle cx="30" cy="20" r="3.6" fill="#f6b40e" /></>,
-  France: <><rect width="20" height="40" fill="#0055a4" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#ef4135" /></>,
-  Spain: <><rect width="60" height="40" fill="#aa151b" /><rect y="10" width="60" height="20" fill="#f1bf00" /><rect x="14" y="16" width="7" height="9" rx="1.5" fill="#aa151b" opacity=".8" /></>,
-  England: <><rect width="60" height="40" fill="#fff" /><rect x="25.5" width="9" height="40" fill="#cf081f" /><rect y="15.5" width="60" height="9" fill="#cf081f" /></>,
-  Netherlands: <><rect width="60" height="14" fill="#ae1c28" /><rect y="13.3" width="60" height="13.4" fill="#fff" /><rect y="26.6" width="60" height="13.4" fill="#21468b" /></>,
-  Portugal: <><rect width="60" height="40" fill="#ff0000" /><rect width="24" height="40" fill="#006600" /><circle cx="24" cy="20" r="7" fill="#ffd800" /><circle cx="24" cy="20" r="3.6" fill="#ff0000" /><circle cx="24" cy="20" r="1.8" fill="#fff" /></>,
-  Japan: <><rect width="60" height="40" fill="#fff" /><circle cx="30" cy="20" r="11.5" fill="#bc002d" /></>,
-  Morocco: <><rect width="60" height="40" fill="#c1272d" /><polygon points={pentagram(30, 21, 11)} fill="none" stroke="#006233" strokeWidth="1.8" strokeLinejoin="miter" /></>,
-  Mexico: <><rect width="20" height="40" fill="#006847" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#ce1126" /><circle cx="30" cy="20" r="4.6" fill="#8b6b3d" /><circle cx="30" cy="20" r="2.2" fill="#006847" /></>,
+// Real flags: the detailed SVGs from the open-source flag-icons set (MIT), stored in public/flags
+const FLAG_CODES: Record<string, string> = {
+  Brazil: "br", Germany: "de", Italy: "it", Argentina: "ar", France: "fr", Spain: "es", England: "gb-eng", Netherlands: "nl",
+  Portugal: "pt", Japan: "jp", Morocco: "ma", Mexico: "mx", Senegal: "sn", Uruguay: "uy", Croatia: "hr", Colombia: "co",
 };
 
 function Flag({ name }: { name: string }) {
-  return <svg className="flag" viewBox="0 0 60 40" aria-hidden="true">{FLAGS[name]}</svg>;
+  return <img className="flag" src={`/flags/${FLAG_CODES[name]}.svg`} width={60} height={45} alt="" draggable={false} />;
 }
 
 // The shirt and the shorts are drawn in boxes of exactly the same size
@@ -1291,9 +1445,18 @@ function KitPiece({ t, part }: { t: Team; part: "shirt" | "shorts" }) {
           </pattern>
         </defs>
       )}
+      {shirt && t.check && (
+        <defs>
+          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill={t.shirt} />
+            <rect width="4" height="4" fill={t.check} />
+            <rect x="4" y="4" width="4" height="4" fill={t.check} />
+          </pattern>
+        </defs>
+      )}
       <path
         d={shirt ? "M14 1 L22 7 L30 1 L43 9 L38 19 L33 16 L33 37 L11 37 L11 16 L6 19 L1 9 Z" : "M5 1 H39 L43 37 H25.5 L22 20 L18.5 37 H1 Z"}
-        fill={shirt ? (t.stripe ? `url(#${id})` : t.shirt) : t.shorts}
+        fill={shirt ? (t.stripe || t.check ? `url(#${id})` : t.shirt) : t.shorts}
         stroke="rgba(0,0,0,.45)"
         strokeWidth="1.5"
         strokeLinejoin="round"
@@ -1389,6 +1552,7 @@ export default function App() {
   const [mute, setMute] = useState(() => load("ps-mute") === "1");
   const [vib, setVib] = useState(() => load("ps-vib") !== "0");
   const [diff, setDiff] = useState<DiffId>(() => { const d = load("ps-diff"); return d === "easy" || d === "hard" ? d : "normal"; });
+  const [help, setHelp] = useState<"menu" | "start" | null>(null);
   const [musicOn, setMusicOn] = useState(() => load("ps-music") !== "0");
   const [installEvt, setInstallEvt] = useState<InstallEvent | null>(null);
   const cup = useRef<{ round: number; opps: Team[] }>({ round: 0, opps: [] });
@@ -1480,7 +1644,7 @@ export default function App() {
       let kit = kicker;
       if (s.takerIdx === GK_IDX) {
         const gk = keeperKit(kicker, defender);
-        kit = { ...kicker, shirt: gk, stripe: undefined, shorts: "#1f2937", socks: "#e5e7eb", num: colourDist(gk, "#111827") < 140 ? "#f8fafc" : "#111827" };
+        kit = { ...kicker, shirt: gk, stripe: undefined, check: undefined, shorts: "#1f2937", socks: "#e5e7eb", num: colourDist(gk, "#111827") < 140 ? "#f8fafc" : "#111827" };
       }
       const keeperColor = keeperKit(defender, kit);
       const el = now - s.t0;
@@ -1733,7 +1897,7 @@ export default function App() {
         sfx.end(win);
       }
     } else {
-      const newBest = addScore(s.mode, s.you);
+      const newBest = s.mode === "survival" ? addScore("survival", s.you) : false;
       setFinish({
         title: s.mode === "survival"
           ? `${s.you} in a row`
@@ -1937,6 +2101,18 @@ export default function App() {
     (document.activeElement as HTMLElement | null)?.blur();
   }
 
+  // First time: show how to play before the first kick
+  function kickOff() {
+    if (load("ps-help") !== "1") { setHelp("start"); return; }
+    startGame();
+  }
+
+  function closeHelp(start: boolean) {
+    store("ps-help", "1");
+    setHelp(null);
+    if (start) startGame();
+  }
+
   function toggleMusic() {
     if (musicOn && !mute) { setMusicOn(false); store("ps-music", "0"); return; }
     setMusicOn(true);
@@ -1986,13 +2162,13 @@ export default function App() {
     Array.from({ length: Math.max(TOTAL_SHOTS, hist.length) }, (_, i) => (
       <span key={i} className={`dot ${hist[i] ? (hist[i] === "goal" ? "hit" : "miss") : ""}`} />
     ));
-  const table = mode === "shots" || mode === "survival" ? scores[mode] : null;
+  const table = mode === "survival" ? scores.survival : null;
   const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
   const standalone = typeof window !== "undefined" && (window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
   const iosHint = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone;
   const cupLine = scores.cup.r < 0
     ? <>No tournament played yet</>
-    : <><Icon name="trophy" size={16} /> {scores.cup.t} {scores.cup.t === 1 ? "title" : "titles"} · furthest run: {ROUNDS[scores.cup.r]}</>;
+    : <><Cup size={26} /> {scores.cup.t} {scores.cup.t === 1 ? "title" : "titles"} · furthest run: {ROUNDS[scores.cup.r]}</>;
 
   const scoreTable = (list: Score[]) => (
     <ol className="table">
@@ -2005,14 +2181,28 @@ export default function App() {
 
   return (
     <main className="game">
+      {help && <HowTo onClose={() => closeHelp(false)} onConfirm={help === "start" ? () => closeHelp(true) : undefined} />}
+
       {screen === "game" && <h1 className="mini">Penalty Shootout</h1>}
 
       {screen === "menu" && (
         <section className="menu">
           <header className="hero">
+            <button className="helpbtn" onClick={() => setHelp("menu")}><Icon name="help-circle" size={14} /> How to play</button>
             <button className="musicbtn" onClick={toggleMusic} aria-pressed={musicOn && !mute}><Icon name={musicOn && !mute ? "music" : "volume-x"} size={14} /> {musicOn && !mute ? "Music on" : "Music off"}</button>
             <HeroBall />
-            <h1><span className="l1">Penalty</span><span className="l2">Shootout</span></h1>
+            <h1 className="logo">
+              <span className="sr">Penalty Shootout</span>
+              <svg viewBox="0 0 420 200" aria-hidden="true">
+                <defs>
+                  <linearGradient id="logoGold" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="#fef08a" /><stop offset=".55" stopColor="#facc15" /><stop offset="1" stopColor="#f59e0b" />
+                  </linearGradient>
+                </defs>
+                <text className="t1" x="14" y="88" textLength="392" lengthAdjust="spacingAndGlyphs">PENALTY</text>
+                <text className="t2" x="14" y="182" textLength="392" lengthAdjust="spacingAndGlyphs">SHOOTOUT</text>
+              </svg>
+            </h1>
             <p className="tag">Pick a nation. Beat the keeper. <b>Win the shootout.</b></p>
           </header>
 
@@ -2023,7 +2213,7 @@ export default function App() {
             size="lg"
             index={Math.max(0, MODES.findIndex((m) => m.id === mode))}
             onChange={(i) => setMode(MODES[i].id)}
-            slides={MODES.map((m) => ({ key: m.id, node: <><Icon name={m.icon} size={38} /><b>{m.name}</b><span>{m.desc}</span></> }))}
+            slides={MODES.map((m) => ({ key: m.id, node: <>{m.icon === "trophy" ? <Cup size={52} /> : <Icon name={m.icon} size={38} />}<b>{m.name}</b><span>{m.desc}</span></> }))}
           />
 
           <h2 className="sec">Difficulty</h2>
@@ -2045,26 +2235,30 @@ export default function App() {
               key: t.name,
               node: (
                 <>
-                  <Flag name={t.name} />
-                  <span className="kitrow"><KitPiece t={t} part="shirt" /><KitPiece t={t} part="shorts" /></span>
-                  <b>{t.name}</b>
                   <span className="stars" aria-label={`${WC_TITLES[t.name] ?? 0} World Cup titles`}>
                     {Array.from({ length: WC_TITLES[t.name] ?? 0 }, (_, i) => <Star key={i} />)}
                   </span>
+                  <Flag name={t.name} />
+                  <span className="kitrow"><KitPiece t={t} part="shirt" /><KitPiece t={t} part="shorts" /></span>
+                  <b className="tname">{t.name}</b>
                 </>
               ),
             }))}
           />
 
-          <h2 className="sec">{mode === "vs" ? "Your record" : mode === "worldcup" ? "Your World Cup" : "High scores"}</h2>
-          {mode === "vs"
-            ? <p className="record">{scores.vs.w} {scores.vs.w === 1 ? "win" : "wins"} · {scores.vs.l} {scores.vs.l === 1 ? "loss" : "losses"}</p>
-            : mode === "worldcup"
-              ? <p className="record">{cupLine}</p>
-              : scoreTable(scores[mode])}
+          {mode !== "shots" && (
+            <>
+              <h2 className="sec">{mode === "vs" ? "Your record" : mode === "worldcup" ? "Your World Cup" : "High scores"}</h2>
+              {mode === "vs"
+                ? <p className="record">{scores.vs.w} {scores.vs.w === 1 ? "win" : "wins"} · {scores.vs.l} {scores.vs.l === 1 ? "loss" : "losses"}</p>
+                : mode === "worldcup"
+                  ? <p className="record">{cupLine}</p>
+                  : scoreTable(scores.survival)}
+            </>
+          )}
 
           <div className="cta">
-            <button className="restart big" onClick={() => startGame()}>{mode === "worldcup" ? "Start the World Cup" : "Kick off!"}</button>
+            <button className="restart big" onClick={kickOff}>{mode === "worldcup" ? "Start the World Cup" : "Kick off!"}</button>
             {installEvt && <button className="install" onClick={install}><Icon name="download" size={16} /> Install as an app</button>}
             {!installEvt && iosHint && <p className="small">On iPhone: tap Share, then “Add to Home Screen” to install.</p>}
           </div>
@@ -2074,7 +2268,7 @@ export default function App() {
 
       <div style={{ display: screen === "game" ? "block" : "none" }}>
         <div className="hud">
-          {mode === "worldcup" && <div className="roundbar"><Icon name="trophy" size={16} /> {ROUNDS[cup.current.round]} · vs {g0.cpuTeam.name}</div>}
+          {mode === "worldcup" && <div className="roundbar"><Cup size={24} /> {ROUNDS[cup.current.round]} · vs {g0.cpuTeam.name}</div>}
           {versus(mode) ? (
             <div className="vs">
               <div className="vsrow"><span className="who">You</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
@@ -2089,6 +2283,7 @@ export default function App() {
             </>
           )}
           <button className="tool" onClick={() => setScreen("menu")} aria-label="Back to menu">Menu</button>
+          <button className="tool" onClick={() => setHelp("menu")} aria-label="How to play"><Icon name="help-circle" size={18} /></button>
           {canVibrate && <button className="tool" onClick={toggleVib} aria-label={vib ? "Vibration on" : "Vibration off"}><Icon name={vib ? "vibrate" : "vibrate-off"} size={18} /></button>}
           <button className="tool" onClick={toggleMute} aria-label={mute ? "Unmute" : "Mute"}><Icon name={mute ? "volume-x" : "volume-2"} size={18} /></button>
         </div>
@@ -2104,8 +2299,8 @@ export default function App() {
           />
           {banner && <div className={`banner ${banner.tone}`}>{banner.text}</div>}
           {finish && (
-            <div className="overlay">
-              {finish.trophy && <div className="trophy" aria-hidden="true"><Icon name="trophy" size={76} /></div>}
+            <div className={`overlay ${finish.trophy ? "champ" : ""}`}>
+              {finish.trophy && <Celebration team={team} />}
               <h2>{finish.title}</h2>
               <p>{finish.detail}</p>
               {finish.newBest && <p className="best">New high score!</p>}
