@@ -80,7 +80,7 @@ canvas { width: 100%; height: auto; display: block; border-radius: 12px; cursor:
 /* Hero */
 .hero { position: relative; overflow: hidden; border-radius: 16px; padding: 22px 16px 18px; margin-bottom: 6px;
   background: repeating-linear-gradient(90deg, #14532d 0 48px, #166534 48px 96px); border: 2px solid #3b7a57; box-shadow: inset 0 0 60px rgba(0,0,0,.45); }
-.hero::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: 0; height: 46px; border: 3px solid rgba(255,255,255,.35); border-bottom: 0; border-radius: 6px 6px 0 0; }
+
 @keyframes bounce { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(180deg); } }
 .kicker { margin: 8px 0 0; letter-spacing: .35em; text-transform: uppercase; font-size: .72rem; color: #fde047; font-weight: 700; position: relative; z-index: 1; }
 .hero h1 { margin: 0; line-height: .92; text-transform: uppercase; font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-style: italic; position: relative; z-index: 1; }
@@ -183,3 +183,46 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .roundbar .icon, .record .icon { color: #fde047; margin-right: 2px; }
 .curve button, .curves button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
 .restart .icon { margin-left: 4px; vertical-align: -4px; }
+
+/* ---------- v12 ---------- */
+.hero { padding-bottom: 20px; }
+.hero .tag { margin: 6px 0 0; }
+.heroball { width: 78px !important; height: 78px !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.logo { margin: 0; position: relative; z-index: 1; }
+.logo svg { display: block; width: min(100%, 500px); height: auto; margin: 0 auto; filter: drop-shadow(0 5px 0 #0b2e1a) drop-shadow(0 12px 12px rgba(0,0,0,.45)); }
+.logo text { font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-size: 100px; font-style: italic; stroke: #0b2e1a; stroke-width: 9px; paint-order: stroke fill; stroke-linejoin: round; }
+.logo .t1 { fill: #f8fafc; }
+.logo .t2 { fill: url(#logoGold); }
+.helpbtn { position: absolute; top: 10px; left: 10px; z-index: 2; display: inline-flex; gap: 7px; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: #fff; font-size: .8rem; cursor: pointer; }
+
+.flag { width: 60px; height: 45px; object-fit: cover; }
+.track.sm .slide { min-height: 200px; gap: 8px; }
+.tname { font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-weight: 400; font-size: 1.25rem !important; letter-spacing: .09em; text-transform: uppercase; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.stars { min-height: 18px; }
+.cup { display: inline-block; vertical-align: middle; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+.slide .cup { margin-bottom: 2px; }
+.record .cup, .roundbar .cup { margin-right: 4px; }
+
+.overlay.champ { background: radial-gradient(circle at 50% 30%, rgba(30,58,102,.96), rgba(5,10,30,.97)); justify-content: flex-start; gap: 2px; }
+.celebration { width: min(100%, 560px); height: auto; border-radius: 10px; margin-bottom: 6px; background: transparent; cursor: default; }
+.overlay.champ h2 { color: #fde047; letter-spacing: .06em; text-shadow: 0 3px 0 rgba(0,0,0,.5); }
+
+.modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(0,0,0,.72); }
+.modal .card { width: min(560px, 100%); max-height: 92vh; overflow: auto; background: #0f3d24; border: 2px solid #3b7a57; border-radius: 16px; padding: 8px 18px 20px; text-align: left; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.modal .sec { margin-top: 14px; }
+.steps { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 14px; }
+.steps li { display: flex; gap: 14px; align-items: flex-start; }
+.steps li > .icon { color: #fde047; margin-top: 2px; }
+.steps b { display: block; font-size: 1.02rem; margin-bottom: 2px; }
+.steps p { margin: 0; font-size: .92rem; line-height: 1.4; opacity: .9; }
+.minimeter { position: relative; height: 12px; margin-top: 8px; border-radius: 6px; background: linear-gradient(90deg, #ef4444, #f59e0b 45%, #ef4444 100%); overflow: hidden; }
+.minimeter .zone { position: absolute; left: 70%; width: 16%; top: 0; bottom: 0; background: #22c55e; box-shadow: 0 0 0 1px rgba(0,0,0,.35) inset; }
+.minimeter .needle { position: absolute; top: -2px; bottom: -2px; width: 4px; background: #fff; border-radius: 2px; animation: needle 1.6s ease-in-out infinite alternate; }
+@keyframes needle { from { left: 0; } to { left: calc(100% - 4px); } }
+.modal .modes { margin: 4px 0 16px; opacity: .75; line-height: 1.4; }
+.modal .restart { display: block; margin: 0 auto; }
+.modal .sec { display: flex; align-items: center; gap: 12px; margin: 14px 0 6px; font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-weight: 400; font-size: 1.3rem; letter-spacing: .14em; text-transform: uppercase; color: #fde047; }
+.modal .sec::before, .modal .sec::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, rgba(253,224,71,.5)); }
+.modal .sec::after { background: linear-gradient(270deg, transparent, rgba(253,224,71,.5)); }
+.modal .modes { max-width: none; text-align: left; font-size: .8rem; }
