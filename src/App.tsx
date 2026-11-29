@@ -466,42 +466,53 @@ function roar(strength: number) {
 }
 
 const sfx = {
-  // Referee's pea whistle: ~2.9 kHz with the fast trill of the pea and some breath
+  // Referee's whistle (pealess, like the ones referees use today): a steady, piercing sound from two
+  // tones around 3.7 and 4.3 kHz with a little vibrato, a breath of air and a quick start
   whistle() {
     const c = ac();
     if (!c || muted) return;
     const t = c.currentTime;
-    const dur = 0.55;
+    const dur = 0.5;
     const out = c.createGain();
     out.gain.setValueAtTime(0.0001, t);
-    out.gain.exponentialRampToValueAtTime(0.2, t + 0.03);
-    out.gain.setValueAtTime(0.2, t + dur - 0.1);
+    out.gain.exponentialRampToValueAtTime(0.22, t + 0.012);
+    out.gain.setValueAtTime(0.2, t + dur - 0.07);
     out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    const trill = c.createGain();
-    trill.gain.value = 0.7;
-    const lfo = c.createOscillator();
-    lfo.frequency.value = 38;
-    const lfoDepth = c.createGain();
-    lfoDepth.gain.value = 0.3;
-    lfo.connect(lfoDepth).connect(trill.gain);
-    const bp = c.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 3000;
-    bp.Q.value = 5;
-    for (const f of [2880, 2915]) {
+    out.connect(c.destination);
+    const vib = c.createOscillator();
+    vib.frequency.value = 6.5;
+    const tones: [number, number, number][] = [[3720, 0.55, 9], [4310, 0.4, 9], [2900, 0.12, 6]]; // frequency, level, filter Q
+    for (const [f, level, q] of tones) {
       const osc = c.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(2600, t);
-      osc.frequency.linearRampToValueAtTime(f, t + 0.06);
-      osc.frequency.linearRampToValueAtTime(f * 0.985, t + dur);
-      osc.connect(bp);
+      osc.type = "square";
+      osc.frequency.setValueAtTime(f * 0.95, t);
+      osc.frequency.exponentialRampToValueAtTime(f, t + 0.03);
+      osc.frequency.linearRampToValueAtTime(f * 0.97, t + dur);
+      const depth = c.createGain();
+      depth.gain.value = 14;
+      vib.connect(depth).connect(osc.frequency);
+      const bp = c.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = f;
+      bp.Q.value = q;
+      const g = c.createGain();
+      g.gain.value = level;
+      osc.connect(bp).connect(g).connect(out);
       osc.start(t);
       osc.stop(t + dur + 0.05);
     }
-    bp.connect(trill).connect(out).connect(c.destination);
-    lfo.start(t);
-    lfo.stop(t + dur + 0.05);
-    noise(dur, 0.05, "bandpass", 3300, 0.03);
+    vib.start(t);
+    vib.stop(t + dur + 0.05);
+    const air = c.createBufferSource();
+    air.buffer = noiseBuffer(c, dur);
+    const airBp = c.createBiquadFilter();
+    airBp.type = "bandpass";
+    airBp.frequency.value = 4000;
+    airBp.Q.value = 1.4;
+    const airG = c.createGain();
+    airG.gain.value = 0.12;
+    air.connect(airBp).connect(airG).connect(out);
+    air.start(t);
   },
   kick() { noise(0.09, 0.5, "lowpass", 500); tone(160, 0.14, "sine", 0.5, 45); },
   net() { noise(0.35, 0.12, "bandpass", 1800, 0.01); tone(95, 0.14, "sine", 0.4, 55); },
