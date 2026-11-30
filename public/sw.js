@@ -1,4 +1,4 @@
-const CACHE = "ps-v16";
+const CACHE = "ps-v17";
 const FLAGS = ["br", "de", "it", "ar", "fr", "es", "gb-eng", "nl", "pt", "jp", "ma", "mx", "sn", "uy", "hr", "co"].map((c) => `/flags/${c}.svg`);
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png", ...FLAGS];
 

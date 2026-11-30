@@ -241,3 +241,35 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 @media (prefers-reduced-motion: reduce) { .tip .ring, .stage.tipping canvas { animation: none; } }
 
 .logo svg { overflow: visible; }
+
+
+/* ---------- v17 ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.topbar .tools { display: flex; gap: 6px; }
+.tool.sq { width: 36px; height: 36px; padding: 0; }
+.tool.menubtn { padding: 0 10px 0 6px; height: 36px; }
+.minilogo { margin: 0; flex: 1; min-width: 0; font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-style: italic; font-weight: 400; text-transform: uppercase; letter-spacing: .04em; font-size: clamp(1.1rem, 5.2vw, 1.8rem); line-height: 1; white-space: nowrap; text-align: center; }
+.minilogo span, .minilogo b { font-weight: 400; -webkit-text-stroke: 5px #0b2e1a; paint-order: stroke fill; }
+.minilogo { filter: drop-shadow(0 2px 0 #0b2e1a); }
+.minilogo span { color: #f8fafc; }
+.minilogo b { color: #facc15; }
+.hud { margin-bottom: 10px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 420px; margin: 14px auto 0; }
+.stats div { background: rgba(0,0,0,.25); border: 1px solid #3b7a57; border-radius: 10px; padding: 8px 4px; }
+.stats b { display: block; font-family: "Anton", Impact, system-ui, sans-serif; font-weight: 400; font-size: 1.6rem; color: #fde047; }
+.stats span { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.tipline { display: flex; gap: 6px; align-items: flex-start; justify-content: center; max-width: 420px; margin: 12px auto 0; font-size: .85rem; line-height: 1.35; opacity: .8; text-align: left; }
+.tipline svg { flex: none; margin-top: 2px; color: #fde047; }
+
+.track.df { --w: min(190px, 52vw); }
+.track.df .slide { min-height: 84px; padding: 10px 8px; gap: 2px; }
+.track.df .slide b { font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-weight: 400; font-size: 1.7rem; letter-spacing: .08em; text-transform: uppercase; }
+.track.df .slide > span { font-size: .9rem; }
+
+.modal .modelist { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 16px; }
+.modal .modelist div { background: rgba(0,0,0,.25); border: 1px solid #3b7a57; border-radius: 8px; padding: 8px 4px; display: flex; flex-direction: column; gap: 3px; }
+.modal .modelist b { font-size: .78rem; color: #fde047; }
+.modal .modelist span { font-size: .68rem; opacity: .8; line-height: 1.25; }
+
+.heroball { margin: -4px auto 14px !important; }
+@media (max-width: 520px) { .heroball { margin: -2px auto 12px !important; } }

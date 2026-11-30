@@ -249,8 +249,18 @@ const shuffle = <T,>(a: T[]) => {
 let vibOn = true;
 const buzz = (p: number | number[]) => {
   if (!vibOn) return;
+  // Android Chrome ignores very short pulses, so patterns above are 60 ms or longer
   try { navigator.vibrate?.(p); } catch { /* not supported */ }
 };
+
+const TIPS = [
+  "Corners are hardest for the keeper, but too much power sends it over the bar.",
+  "Stop the meter in the green zone: that is where power and accuracy meet.",
+  "Try a swerve: the keeper reads straight shots more easily.",
+  "Mix it up. Keepers on harder levels learn where you like to shoot.",
+  "Low and wide beats high and central almost every time.",
+  "Keep calm on the last kick: the green zone is the same size as the first.",
+];
 
 const MODES: { id: Mode; name: string; desc: string; icon: string }[] = [
   { id: "shots", name: "5 Shots", desc: "Score as many as you can", icon: "target" },
@@ -1417,7 +1427,12 @@ function HowTo({ onClose, onConfirm }: { onClose: () => void; onConfirm?: () => 
             <div><b>4. Be the keeper</b><p>In vs Computer and World Cup the computer shoots too. When it does, click where you want to dive (left, centre or right, high or low) before the timer runs out.</p></div>
           </li>
         </ol>
-        <p className="small modes">5 Shots: score as many of five as you can. Survival: keep scoring until you miss. vs Computer: take turns, best of five, then sudden death. World Cup: win four shootouts to be champions.</p>
+        <div className="modelist">
+          <div><b>5 Shots</b><span>Score as many of five</span></div>
+          <div><b>Survival</b><span>Keep scoring until you miss</span></div>
+          <div><b>vs CPU</b><span>Best of five, then sudden death</span></div>
+          <div><b>World Cup</b><span>Win four shootouts</span></div>
+        </div>
         <button className="restart" onClick={onConfirm ?? onClose}>{onConfirm ? "Got it, kick off!" : "Got it"}</button>
       </div>
     </div>
@@ -1480,7 +1495,7 @@ interface Slide { key: string; node: ReactNode }
 
 // A row of cards you swipe (or use the arrows). The card in the middle is the chosen one.
 function Carousel({ slides, index, onChange, label, size }: {
-  slides: Slide[]; index: number; onChange: (i: number) => void; label: string; size: "sm" | "md" | "lg";
+  slides: Slide[]; index: number; onChange: (i: number) => void; label: string; size: "sm" | "md" | "lg" | "df";
 }) {
   const box = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
@@ -1637,7 +1652,7 @@ export default function App() {
         s.t0 = now;
         setUi("flight");
         sfx.kick();
-        buzz(15);
+        buzz(60);
       } else if (s.phase === "flight" && now - s.t0 >= s.flightMs) {
         api.current.flightEnd(now);
       } else if (s.phase === "result" && now - s.t0 >= RESULT_MS) {
@@ -1845,9 +1860,9 @@ export default function App() {
     if (o === "post") sfx.post();
     if (o === "bar") sfx.bar();
     buzz(
-      o === "goal" ? (mine ? [40, 40, 40, 40, 160] : [260])
-      : o === "saved" ? (mine ? [160] : [30, 30, 90])
-      : o === "missed" ? [120] : [25, 40, 25],
+      o === "goal" ? (mine ? [120, 70, 120, 70, 350] : [500])
+      : o === "saved" ? (mine ? [300] : [100, 60, 250])
+      : o === "missed" ? [250] : [80, 70, 80],
     );
     if (good) roar(mine && o === "goal" ? 1 : 0.55); else sfx.sad();
     if (good) { s.cheerT = now; s.cheerPower = mine && o === "goal" ? 1 : 0.5; }
@@ -1900,7 +1915,7 @@ export default function App() {
         if (champion) {
           setFinish({ title: "WORLD CHAMPIONS!", detail: `${result} in the final`, newBest: false, trophy: true });
           for (let i = 0; i < 4; i++) setTimeout(spawnConfetti, i * 500);
-          buzz([100, 50, 100, 50, 300]);
+          buzz([200, 100, 200, 100, 500]);
         } else if (win) {
           setFinish({ title: `${ROUNDS[round]} won!`, detail: `${result}. Next: ${ROUNDS[round + 1]} vs ${cup.current.opps[round + 1].name}`, newBest: false, next: ROUNDS[round + 1] });
         } else {
@@ -2145,7 +2160,7 @@ export default function App() {
     vibOn = next;
     store("ps-vib", next ? "1" : "0");
     setVib(next);
-    if (next) buzz(40);
+    if (next) buzz([120, 80, 220]);
   }
 
   async function install() {
@@ -2203,8 +2218,6 @@ export default function App() {
     <main className="game">
       {help && <HowTo onClose={() => closeHelp(false)} onConfirm={help === "start" ? () => closeHelp(true) : undefined} />}
 
-      {screen === "game" && <h1 className="mini">Penalty Shootout</h1>}
-
       {screen === "menu" && (
         <section className="menu">
           <header className="hero">
@@ -2239,7 +2252,7 @@ export default function App() {
           <h2 className="sec">Difficulty</h2>
           <Carousel
             label="Difficulty"
-            size="md"
+            size="df"
             index={(Object.keys(DIFFS) as DiffId[]).indexOf(diff)}
             onChange={(i) => setDiff((Object.keys(DIFFS) as DiffId[])[i])}
             slides={(Object.keys(DIFFS) as DiffId[]).map((d) => ({ key: d, node: <><b>{DIFFS[d].name}</b><span>{DIFFS[d].desc}</span></> }))}
@@ -2287,6 +2300,15 @@ export default function App() {
       )}
 
       <div style={{ display: screen === "game" ? "block" : "none" }}>
+        <div className="topbar">
+          <button className="tool menubtn" onClick={() => setScreen("menu")} aria-label="Back to menu"><Icon name="chevron-left" size={16} /> Menu</button>
+          <h1 className="minilogo"><span>Penalty</span> <b>Shootout</b></h1>
+          <div className="tools">
+            <button className="tool sq" onClick={() => setHelp("menu")} aria-label="How to play"><Icon name="help-circle" size={18} /></button>
+            {canVibrate && <button className="tool sq" onClick={toggleVib} aria-label={vib ? "Vibration on" : "Vibration off"}><Icon name={vib ? "vibrate" : "vibrate-off"} size={18} /></button>}
+            <button className="tool sq" onClick={toggleMute} aria-label={mute ? "Unmute" : "Mute"}><Icon name={mute ? "volume-x" : "volume-2"} size={18} /></button>
+          </div>
+        </div>
         <div className="hud">
           {mode === "worldcup" && <div className="roundbar"><Cup size={24} /> {ROUNDS[cup.current.round]} · vs {g0.cpuTeam.name}</div>}
           {versus(mode) ? (
@@ -2302,10 +2324,6 @@ export default function App() {
               <span className="dots">{dots(hud.yourHist)}</span>
             </>
           )}
-          <button className="tool" onClick={() => setScreen("menu")} aria-label="Back to menu">Menu</button>
-          <button className="tool" onClick={() => setHelp("menu")} aria-label="How to play"><Icon name="help-circle" size={18} /></button>
-          {canVibrate && <button className="tool" onClick={toggleVib} aria-label={vib ? "Vibration on" : "Vibration off"}><Icon name={vib ? "vibrate" : "vibrate-off"} size={18} /></button>}
-          <button className="tool" onClick={toggleMute} aria-label={mute ? "Unmute" : "Mute"}><Icon name={mute ? "volume-x" : "volume-2"} size={18} /></button>
         </div>
 
         <div className={`stage ${tip ? "tipping" : ""}`}>
@@ -2351,6 +2369,13 @@ export default function App() {
         </div>
 
         <p className="hint">{!finish ? `${kickLabel} (${taker})${hint ? `: ${hint}` : ""}` : ""}</p>
+
+        <div className="stats" aria-label="Your match stats">
+          <div><b>{hud.yourHist.filter((o) => o === "goal").length}</b><span>Goals</span></div>
+          <div><b>{hud.yourHist.filter((o) => o === "saved").length}</b><span>Saved</span></div>
+          <div><b>{hud.yourHist.filter((o) => o !== "goal" && o !== "saved").length}</b><span>Off target</span></div>
+        </div>
+        <p className="tipline"><Icon name="zap" size={14} /> {TIPS[hud.yourHist.length % TIPS.length]}</p>
       </div>
     </main>
   );
