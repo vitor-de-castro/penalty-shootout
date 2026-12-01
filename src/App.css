@@ -273,3 +273,7 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 
 .heroball { margin: -4px auto 14px !important; }
 @media (max-width: 520px) { .heroball { margin: -2px auto 12px !important; } }
+
+.track.lg .slide b { font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-weight: 400; font-size: 1.9rem; letter-spacing: .08em; text-transform: uppercase; }
+.track.lg .slide > span:not(.bigkit) { font-size: .95rem; max-width: 90%; }
+.vibmsg { max-width: 420px; margin: 6px auto; padding: 8px 12px; border-radius: 8px; background: rgba(0,0,0,.35); border: 1px solid #fde047; font-size: .85rem; }

@@ -247,14 +247,14 @@ const shuffle = <T,>(a: T[]) => {
 };
 
 let vibOn = true;
-const buzz = (p: number | number[]) => {
-  if (!vibOn) return;
+const buzz = (p: number | number[]): boolean => {
+  if (!vibOn) return false;
   // Android Chrome ignores very short pulses, so patterns above are 60 ms or longer
-  try { navigator.vibrate?.(p); } catch { /* not supported */ }
+  try { return navigator.vibrate?.(p) ?? false; } catch { return false; }
 };
 
 const TIPS = [
-  "Corners are hardest for the keeper, but too much power sends it over the bar.",
+  "Aim for the corners, but the keeper watches them. Too much power sends it over the bar.",
   "Stop the meter in the green zone: that is where power and accuracy meet.",
   "Try a swerve: the keeper reads straight shots more easily.",
   "Mix it up. Keepers on harder levels learn where you like to shoot.",
@@ -263,10 +263,10 @@ const TIPS = [
 ];
 
 const MODES: { id: Mode; name: string; desc: string; icon: string }[] = [
-  { id: "shots", name: "5 Shots", desc: "Score as many as you can", icon: "target" },
+  { id: "vs", name: "vs Computer", desc: "Take turns: you shoot, then you keep", icon: "goal" },
   { id: "survival", name: "Survival", desc: "Keep scoring until you miss", icon: "flame" },
-  { id: "vs", name: "vs Computer", desc: "Take turns: you shoot, then you keep", icon: "swords" },
   { id: "worldcup", name: "World Cup", desc: "Win four shootouts to lift the trophy", icon: "trophy" },
+  { id: "shots", name: "Practice", desc: "Five free kicks, no pressure", icon: "target" },
 ];
 
 const DEG = Math.PI / 180;
@@ -1219,6 +1219,7 @@ function drawCountdown(ctx: CanvasRenderingContext2D, cx: number, frac: number) 
 const ICONS: Record<string, ReactNode> = {
   target: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>,
   flame: <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />,
+  goal: <><path d="M3 20V6h18v14" /><path d="M3 11h18M8 6v5M13 6v5M18 6v5" /><circle cx="12" cy="17" r="2.2" /></>,
   swords: <><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" x2="19" y1="19" y2="13" /><line x1="16" x2="20" y1="16" y2="20" /><line x1="19" x2="21" y1="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" x2="9" y1="14" y2="18" /><line x1="7" x2="4" y1="17" y2="20" /><line x1="3" x2="5" y1="19" y2="21" /></>,
   trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></>,
   music: <><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></>,
@@ -1428,10 +1429,10 @@ function HowTo({ onClose, onConfirm }: { onClose: () => void; onConfirm?: () => 
           </li>
         </ol>
         <div className="modelist">
-          <div><b>5 Shots</b><span>Score as many of five</span></div>
-          <div><b>Survival</b><span>Keep scoring until you miss</span></div>
           <div><b>vs CPU</b><span>Best of five, then sudden death</span></div>
+          <div><b>Survival</b><span>Keep scoring until you miss</span></div>
           <div><b>World Cup</b><span>Win four shootouts</span></div>
+          <div><b>Practice</b><span>Five free kicks</span></div>
         </div>
         <button className="restart" onClick={onConfirm ?? onClose}>{onConfirm ? "Got it, kick off!" : "Got it"}</button>
       </div>
@@ -1568,7 +1569,7 @@ export default function App() {
 
   const [screen, setScreen] = useState<"menu" | "game">("menu");
   const [team, setTeam] = useState<Team>(() => TEAMS.find((t) => t.name === load("ps-team")) ?? TEAMS[0]);
-  const [mode, setMode] = useState<Mode>(() => MODES.find((m) => m.id === load("ps-mode"))?.id ?? "shots");
+  const [mode, setMode] = useState<Mode>(() => MODES.find((m) => m.id === load("ps-mode2"))?.id ?? "vs");
   const [scores, setScores] = useState<Scores>(loadScores);
   const [hud, setHud] = useState<Hud>({ you: 0, cpu: 0, yourHist: [], cpuHist: [] });
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -1579,6 +1580,7 @@ export default function App() {
   const [vib, setVib] = useState(() => load("ps-vib") !== "0");
   const [diff, setDiff] = useState<DiffId>(() => { const d = load("ps-diff"); return d === "easy" || d === "hard" ? d : "normal"; });
   const [help, setHelp] = useState<"menu" | "start" | null>(null);
+  const [vibMsg, setVibMsg] = useState("");
   const [tip, setTip] = useState(() => load("ps-tip") !== "1");
   const [musicOn, setMusicOn] = useState(() => load("ps-music") !== "0");
   const [installEvt, setInstallEvt] = useState<InstallEvent | null>(null);
@@ -1596,7 +1598,7 @@ export default function App() {
   // Remember the latest choices as soon as they change
   useEffect(() => {
     store("ps-team", team.name);
-    store("ps-mode", mode);
+    store("ps-mode2", mode);
     store("ps-diff", diff);
   }, [team, mode, diff]);
 
@@ -1977,7 +1979,8 @@ export default function App() {
     s.dive = dive;
 
     const kp = keeperPose(dive, diveProgress(s.flightMs));
-    const bonus = power < 0.45 ? 1.25 : 1; // a weak shot is easier to reach
+    const topCorner = t.y < GOAL.y + GOAL.h * 0.34 && (t.x < GOAL.x + GOAL.w * 0.2 || t.x > GOAL.x + GOAL.w * 0.8);
+    const bonus = (power < 0.45 ? 1.25 : 1) * (topCorner ? 1.18 : 1); // weak shots and top corners get reached more
     const skill = s.turn === "you" ? cfg.reach + (s.mode === "worldcup" ? cup.current.round * 0.02 : 0) : 2 - cfg.reach;
     const rx = (dive.wide ? 78 : 44) * bonus * skill;
     const ry = (dive.wide ? 40 : 60) * bonus * skill;
@@ -2001,7 +2004,11 @@ export default function App() {
     if (s.phase !== "power") return;
     const cupBoost = s.mode === "worldcup" ? cup.current.round * 0.05 : 0;
     const base = Math.min(0.65, cfg.read + cupBoost + (s.mode === "survival" ? 0.04 * s.you : 0));
-    const readChance = s.curve !== 0 ? base * 0.25 : base;
+    const w = GOAL.w, top = s.locked.y < GOAL.y + GOAL.h * 0.34;
+    const corner = top && (s.locked.x < GOAL.x + w * 0.2 || s.locked.x > GOAL.x + w * 0.8);
+    // the keeper watches the top corners more closely, because they are the classic spot
+    const cornerRead = Math.min(0.7, 0.2 + cfg.read);
+    const readChance = corner ? Math.max(base, cornerRead) * (s.curve !== 0 ? 0.6 : 1) : s.curve !== 0 ? base * 0.25 : base;
     const dive = Math.random() < readChance ? nearestDive(s.locked) : DIVES[Math.floor(Math.random() * DIVES.length)];
     launch(s.locked, power, s.curve, dive);
   }
@@ -2083,8 +2090,9 @@ export default function App() {
     ac(); // unlock audio on the first tap
     if (tip) { setTip(false); store("ps-tip", "1"); }
     const s = g.current;
-    if (s.phase === "power") { shoot(powerAt(performance.now(), s.t0)); return; }
-    if (s.phase === "save") { chooseDive(toCanvas(e, false)); return; }
+    // buzz inside the tap itself: Android only allows vibration straight from a user gesture on some browsers
+    if (s.phase === "power") { buzz(70); shoot(powerAt(performance.now(), s.t0)); return; }
+    if (s.phase === "save") { buzz(70); chooseDive(toCanvas(e, false)); return; }
     if (s.phase !== "aim") return;
     if (e.pointerType === "mouse") { lockAim(toCanvas(e)); return; } // mouse: click to lock the aim
     // touch: press and drag to aim, release to lock
@@ -2105,7 +2113,7 @@ export default function App() {
     ac();
     applyAmbient(true);
     store("ps-team", team.name);
-    store("ps-mode", mode);
+    store("ps-mode2", mode);
     store("ps-diff", diff);
     cfg = DIFFS[diff];
     powerPeriod = cfg.period;
@@ -2160,7 +2168,11 @@ export default function App() {
     vibOn = next;
     store("ps-vib", next ? "1" : "0");
     setVib(next);
-    if (next) buzz([120, 80, 220]);
+    if (next) {
+      const ok = buzz([150, 100, 300]);
+      setVibMsg(ok ? "Vibration on. You should feel a buzz." : "Your phone or browser blocked vibration. Check Android settings: touch and vibration feedback on, battery saver off.");
+      window.setTimeout(() => setVibMsg(""), 5000);
+    } else setVibMsg("");
   }
 
   async function install() {
@@ -2368,13 +2380,9 @@ export default function App() {
           ))}
         </div>
 
+        {vibMsg && <p className="vibmsg" role="status">{vibMsg}</p>}
         <p className="hint">{!finish ? `${kickLabel} (${taker})${hint ? `: ${hint}` : ""}` : ""}</p>
 
-        <div className="stats" aria-label="Your match stats">
-          <div><b>{hud.yourHist.filter((o) => o === "goal").length}</b><span>Goals</span></div>
-          <div><b>{hud.yourHist.filter((o) => o === "saved").length}</b><span>Saved</span></div>
-          <div><b>{hud.yourHist.filter((o) => o !== "goal" && o !== "saved").length}</b><span>Off target</span></div>
-        </div>
         <p className="tipline"><Icon name="zap" size={14} /> {TIPS[hud.yourHist.length % TIPS.length]}</p>
       </div>
     </main>
