@@ -6,6 +6,7 @@ export type Msg =
   | { t: "dive"; k: number; i: number }
   | { t: "shot"; k: number; tx: number; ty: number; power: number; curve: number; flight: number; outcome: string; i: number }
   | { t: "rematch" }
+  | { t: "team"; team: string }
   | { t: "bye" };
 
 export interface Room { code: string; host: boolean; send: (m: Msg) => void; close: () => void }

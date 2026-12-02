@@ -286,3 +286,8 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .roomcode { margin: 0; font-family: "Anton", Impact, system-ui, sans-serif; font-size: 2.6rem; letter-spacing: .25em; color: #fde047; padding-left: .25em; }
 .joinrow { display: flex; gap: 8px; width: 100%; max-width: 280px; }
 .joinrow input { flex: 1; min-width: 0; text-align: center; letter-spacing: .3em; font-size: 1.2rem; font-weight: 700; text-transform: uppercase; padding: 8px; border-radius: 10px; border: 2px solid #3b7a57; background: rgba(0,0,0,.3); color: #f1f5f1; }
+
+.teamgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 14px; }
+.teamopt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; border-radius: 10px; border: 2px solid #3b7a57; background: rgba(0,0,0,.25); color: #f1f5f1; font-size: .72rem; cursor: pointer; }
+.teamopt.on { border-color: #facc15; background: rgba(250,204,21,.15); }
+.teamopt .flag { width: 42px; height: auto; }

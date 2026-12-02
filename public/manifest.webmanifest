@@ -1,6 +1,6 @@
 {
   "name": "Penalty Shootout",
-  "short_name": "Penalties",
+  "short_name": "Penalty Shootout",
   "description": "A football penalty shootout game. Pick a nation and win the World Cup.",
   "start_url": "/",
   "scope": "/",

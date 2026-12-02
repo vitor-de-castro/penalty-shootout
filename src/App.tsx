@@ -13,7 +13,7 @@ const KICK_MS = 160;
 const RESULT_MS = 1500;
 const DIVE_DELAY = 120;
 const DIVE_MS = 520;
-const POWER_PERIOD = 1000; // ms for the meter to go 0 -> 1 (normal difficulty)
+const POWER_PERIOD = 880; // ms for the meter to go 0 -> 1 (normal difficulty)
 let powerPeriod = POWER_PERIOD;
 const SAVE_MS = 3000; // time you get to pick a dive when you are the keeper
 const SLEEVE = 0.55; // 1 = long sleeves
@@ -234,9 +234,9 @@ function awayKit(t: Team, vs: Team): Team {
 /* ---------- difficulty ---------- */
 
 const DIFFS: Record<DiffId, { name: string; desc: string; read: number; reach: number; period: number; cpuMin: number; cpuRange: number }> = {
-  easy: { name: "Easy", desc: "Slow meter, sleepy keeper", read: 0.08, reach: 0.88, period: 1250, cpuMin: 0.4, cpuRange: 0.55 },
-  normal: { name: "Normal", desc: "A fair fight", read: 0.2, reach: 1, period: 1000, cpuMin: 0.55, cpuRange: 0.4 },
-  hard: { name: "Hard", desc: "Fast meter, sharp keeper", read: 0.38, reach: 1.12, period: 780, cpuMin: 0.68, cpuRange: 0.22 },
+  easy: { name: "Easy", desc: "Slow meter, sleepy keeper", read: 0.08, reach: 0.88, period: 1100, cpuMin: 0.4, cpuRange: 0.55 },
+  normal: { name: "Normal", desc: "A fair fight", read: 0.2, reach: 1, period: 880, cpuMin: 0.55, cpuRange: 0.4 },
+  hard: { name: "Hard", desc: "Fast meter, sharp keeper", read: 0.38, reach: 1.12, period: 700, cpuMin: 0.68, cpuRange: 0.22 },
 };
 let cfg = DIFFS.normal;
 const ROUNDS = ["Round of 16", "Quarter-final", "Semi-final", "Final"];
@@ -1266,7 +1266,7 @@ function drawMeter(ctx: CanvasRenderingContext2D, cx: number, v: number) {
   ctx.fillStyle = "rgba(0,0,0,0.65)";
   ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
   const zones: [number, number, string][] = [
-    [0, 0.45, "#f59e0b"], [0.45, 0.7, "#eab308"], [0.7, 0.86, "#22c55e"], [0.86, 1, "#ef4444"],
+    [0, 0.45, "#f59e0b"], [0.45, 0.745, "#eab308"], [0.745, 0.815, "#22c55e"], [0.815, 1, "#ef4444"],
   ];
   for (const [a, b, c] of zones) {
     ctx.fillStyle = c;
@@ -1659,6 +1659,7 @@ export default function App() {
   const [joinCode, setJoinCode] = useState("");
   const room = useRef<Room | null>(null);
   const onl = useRef<{ host: boolean; remoteDive: { k: number; i: number } | null; pending: number | null; friend: string; round: number; me: boolean; them: boolean }>({ host: false, remoteDive: null, pending: null, friend: "Friend", round: 0, me: false, them: false });
+  const [teamPick, setTeamPick] = useState(false);
   const [rematch, setRematch] = useState<"none" | "me" | "them">("none");
   const [keeperLabel, setKeeperLabel] = useState("");
   const [vibMsg, setVibMsg] = useState("");
@@ -2113,6 +2114,7 @@ export default function App() {
   function onlineMsg(m: Msg) {
     const s = g.current;
     if (m.t === "hello") { onl.current.friend = m.team; onl.current.round = 0; startOnline(m.team); return; }
+    if (m.t === "team") { onl.current.friend = m.team; return; }
     if (m.t === "rematch") {
       onl.current.them = true;
       if (onl.current.me) doRematch(); else setRematch("them");
@@ -2140,6 +2142,14 @@ export default function App() {
       setUi("runup");
       sfx.whistle();
     }
+  }
+
+  function pickOnlineTeam(t: Team) {
+    setTeam(t);
+    teamRef.current = t;
+    store("ps-team", t.name);
+    room.current?.send({ t: "team", team: t.name });
+    setTeamPick(false);
   }
 
   function askRematch() {
@@ -2471,6 +2481,22 @@ export default function App() {
 
   return (
     <main className="game">
+      {teamPick && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label="Change team" onClick={() => setTeamPick(false)}>
+          <div className="card" onClick={(e) => e.stopPropagation()}>
+            <h2 className="sec">Change team</h2>
+            <div className="teamgrid">
+              {TEAMS.map((t) => (
+                <button key={t.name} className={`teamopt ${t.name === team.name ? "on" : ""}`} onClick={() => pickOnlineTeam(t)}>
+                  <Flag name={t.name} />
+                  <span>{t.name}</span>
+                </button>
+              ))}
+            </div>
+            <button className="tool" onClick={() => setTeamPick(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
       {lobby && (
         <div className="modal" role="dialog" aria-modal="true" aria-label="Play a friend" onClick={() => { closeRoom(); setLobby(null); }}>
           <div className="card lobby" onClick={(e) => e.stopPropagation()}>
@@ -2651,9 +2677,13 @@ export default function App() {
                 {finish.next
                   ? <button className="restart" onClick={() => startGame(true)}>{finish.next} <Icon name="arrow-right" size={18} /></button>
                   : mode === "online"
-                    ? (finish.title === "Friend left" ? null
-                      : <button className="restart" disabled={rematch === "me"} onClick={askRematch}>{rematch === "me" ? "Waiting for friend..." : rematch === "them" ? "Accept rematch" : "Rematch"}</button>)
-                  : <button className="restart" onClick={() => startGame()}>{mode === "worldcup" ? "New tournament" : "Play again"}</button>}
+                    ? finish.title !== "Friend left" && (
+                      <>
+                        <button className="restart" disabled={rematch === "me"} onClick={askRematch}>{rematch === "me" ? "Waiting for friend..." : rematch === "them" ? "Accept rematch" : "Rematch"}</button>
+                        <button className="tool" onClick={() => setTeamPick(true)}>Change team</button>
+                      </>
+                    )
+                    : <button className="restart" onClick={() => startGame()}>{mode === "worldcup" ? "New tournament" : "Play again"}</button>}
                 <button className="tool" onClick={() => { if (mode === "online") closeRoom(); setScreen("menu"); }}>Menu</button>
               </div>
             </div>
