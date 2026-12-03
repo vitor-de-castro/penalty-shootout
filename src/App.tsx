@@ -18,7 +18,7 @@ let powerPeriod = POWER_PERIOD;
 const SAVE_MS = 3000; // time you get to pick a dive when you are the keeper
 const SLEEVE = 0.55; // 1 = long sleeves
 
-type Mode = "shots" | "survival" | "vs" | "worldcup" | "online";
+type Mode = "shots" | "survival" | "vs" | "worldcup" | "online" | "local";
 type DiffId = "easy" | "normal" | "hard";
 interface InstallEvent extends Event { prompt: () => Promise<void> }
 type Phase = "aim" | "power" | "save" | "wait" | "runup" | "flight" | "result" | "done";
@@ -240,7 +240,7 @@ const DIFFS: Record<DiffId, { name: string; desc: string; read: number; reach: n
 };
 let cfg = DIFFS.normal;
 const ROUNDS = ["Round of 16", "Quarter-final", "Semi-final", "Final"];
-const versus = (m: Mode): m is "vs" | "worldcup" | "online" => m === "vs" || m === "worldcup" || m === "online";
+const versus = (m: Mode): m is "vs" | "worldcup" | "online" | "local" => m === "vs" || m === "worldcup" || m === "online" || m === "local";
 const shuffle = <T,>(a: T[]) => {
   const r = [...a];
   for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
@@ -268,6 +268,7 @@ const MODES: { id: Mode; name: string; desc: string; icon: string }[] = [
   { id: "survival", name: "Survival", desc: "Keep scoring until you miss", icon: "flame" },
   { id: "worldcup", name: "World Cup", desc: "Win four shootouts to lift the trophy", icon: "trophy" },
   { id: "online", name: "Play a Friend", desc: "Online, one phone each", icon: "users" },
+  { id: "local", name: "Pass the Phone", desc: "Two players, one phone, no internet", icon: "swap" },
   { id: "shots", name: "Practice", desc: "Five penalties, no pressure", icon: "target" },
 ];
 
@@ -1293,6 +1294,7 @@ function drawCountdown(ctx: CanvasRenderingContext2D, cx: number, frac: number) 
 const ICONS: Record<string, ReactNode> = {
   target: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>,
   flame: <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />,
+  swap: <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />,
   users: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20" /><circle cx="17.5" cy="9" r="2.5" /><path d="M17 14h1.2A3.8 3.8 0 0 1 22 17.8V19" /></>,
   goal: <path d="M1.5 18V7h21v11" />,
   swords: <><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" x2="19" y1="19" y2="13" /><line x1="16" x2="20" y1="16" y2="20" /><line x1="19" x2="21" y1="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" x2="9" y1="14" y2="18" /><line x1="7" x2="4" y1="17" y2="20" /><line x1="3" x2="5" y1="19" y2="21" /></>,
@@ -1659,7 +1661,9 @@ export default function App() {
   const [joinCode, setJoinCode] = useState("");
   const room = useRef<Room | null>(null);
   const onl = useRef<{ host: boolean; remoteDive: { k: number; i: number } | null; pending: number | null; friend: string; round: number; me: boolean; them: boolean }>({ host: false, remoteDive: null, pending: null, friend: "Friend", round: 0, me: false, them: false });
-  const [teamPick, setTeamPick] = useState(false);
+  const [picker, setPicker] = useState<null | { title: string; current?: string; onPick: (t: Team) => void }>(null);
+  const [pass, setPass] = useState<null | { title: string; sub: string; btn: string; go: () => void }>(null);
+  const local = useRef<{ opp: Team | null; round: number; power: number }>({ opp: null, round: 0, power: 0.78 });
   const [rematch, setRematch] = useState<"none" | "me" | "them">("none");
   const [keeperLabel, setKeeperLabel] = useState("");
   const [vibMsg, setVibMsg] = useState("");
@@ -1684,8 +1688,7 @@ export default function App() {
       history.replaceState(null, "", location.pathname);
       setMode("online");
       setJoinCode(code);
-      setLobby({ phase: "menu" });
-      void joinFriend(code);
+      setLobby({ phase: "menu" }); // the guest can pick a team first, then tap Join
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1995,7 +1998,10 @@ export default function App() {
       const win = s.you > s.cpu;
       const mineName = teamRef.current.name;
       const result = `${mineName} ${s.you} – ${s.cpu} ${s.cpuTeam.name}`;
-      if (s.mode === "online") {
+      if (s.mode === "local") {
+        setFinish({ title: win ? "Player 1 wins!" : "Player 2 wins!", detail: result, newBest: false });
+        sfx.end(true);
+      } else if (s.mode === "online") {
         setFinish({ title: win ? "You win!" : "You lose", detail: result, newBest: false });
         sfx.end(win);
       } else if (s.mode === "vs") {
@@ -2055,6 +2061,7 @@ export default function App() {
     if (over) { finishGame(); return; }
     if (versus(s.mode)) s.turn = s.turn === "you" ? "cpu" : "you";
     s.takerIdx = (s.turn === "you" ? s.yourHist.length : s.cpuHist.length + 2) % NUMBERS.length;
+    if (s.mode === "local") { beginKick(); return; }
     s.phase = s.turn === "cpu" ? "save" : "aim";
     s.t0 = now;
     setUi(s.phase);
@@ -2104,6 +2111,56 @@ export default function App() {
   // ----- online play -----
   const kickNo = () => g.current.yourHist.length + g.current.cpuHist.length;
 
+  // ----- pass the phone (two players, one device) -----
+  function beginKick() {
+    const s = g.current;
+    s.phase = "wait";
+    s.t0 = performance.now();
+    setUi("wait");
+    const [shooter, keeper] = s.turn === "you" ? ["Player 1", "Player 2"] : ["Player 2", "Player 1"];
+    setPass({
+      title: `${shooter}: you shoot`,
+      sub: `${keeper}, look away and don't peek!`,
+      btn: "I'm ready",
+      go: () => { setPass(null); g.current.phase = "aim"; g.current.t0 = performance.now(); setUi("aim"); },
+    });
+  }
+
+  function startLocal(opp: Team, round = 0) {
+    ac();
+    applyAmbient(true);
+    cfg = DIFFS.normal;
+    powerPeriod = cfg.period;
+    keeperStyle = { name: "", note: "", readMul: 1, reachMul: 1 };
+    setKeeperLabel("");
+    local.current = { opp, round, power: 0.78 };
+    const keep = g.current.curve;
+    g.current = newGame("local", awayKit(opp, teamRef.current));
+    g.current.curve = keep;
+    g.current.turn = round % 2 === 0 ? "you" : "cpu";
+    g.current.takerIdx = g.current.turn === "you" ? 0 : 2;
+    particles.current = [];
+    setBanner(null);
+    setFinish(null);
+    setPicker(null);
+    syncHud();
+    setScreen("game");
+    beginKick();
+  }
+
+  function changeLocalTeams() {
+    setPicker({
+      title: "Player 1: pick your team",
+      current: team.name,
+      onPick: (t) => {
+        setTeam(t);
+        teamRef.current = t;
+        store("ps-team", t.name);
+        setPicker({ title: "Player 2: pick your team", current: local.current.opp?.name, onPick: (o) => startLocal(o, 0) });
+      },
+    });
+  }
+
   function sendDive() {
     const s = g.current;
     room.current?.send({ t: "dive", k: kickNo(), i: Math.max(0, DIVES.indexOf(s.dive)) });
@@ -2149,7 +2206,7 @@ export default function App() {
     teamRef.current = t;
     store("ps-team", t.name);
     room.current?.send({ t: "team", team: t.name });
-    setTeamPick(false);
+    setPicker(null);
   }
 
   function askRematch() {
@@ -2243,6 +2300,19 @@ export default function App() {
   function shoot(power: number) {
     const s = g.current;
     if (s.phase !== "power") return;
+    if (s.mode === "local") {
+      local.current.power = power;
+      s.phase = "wait";
+      setUi("wait");
+      const [shooter, keeper] = s.turn === "you" ? ["Player 1", "Player 2"] : ["Player 2", "Player 1"];
+      setPass({
+        title: `${keeper}: you're the keeper`,
+        sub: `Pass the phone to ${keeper}. ${shooter}, hands off!`,
+        btn: "I'm ready",
+        go: () => { setPass(null); g.current.phase = "save"; g.current.t0 = performance.now(); setUi("save"); },
+      });
+      return;
+    }
     if (s.mode === "online") {
       const d = onl.current.remoteDive;
       if (d && d.k === kickNo()) launch(s.locked, power, s.curve, DIVES[d.i] ?? DIVES[2]);
@@ -2274,7 +2344,9 @@ export default function App() {
     const s = g.current;
     if (s.phase !== "save") return;
     s.dive = nearestDive(p);
-    if (s.mode === "online") sendDive(); else cpuShoot();
+    if (s.mode === "local") launch(s.locked, local.current.power, s.curve, s.dive);
+    else if (s.mode === "online") sendDive();
+    else cpuShoot();
   }
 
   function lockAim(t: Point) {
@@ -2289,7 +2361,13 @@ export default function App() {
   api.current = {
     flightEnd,
     resultEnd,
-    saveTimeout: () => { g.current.dive = DIVES[2]; if (g.current.mode === "online") sendDive(); else cpuShoot(); },
+    saveTimeout: () => {
+      const s = g.current;
+      s.dive = DIVES[2];
+      if (s.mode === "local") launch(s.locked, local.current.power, s.curve, s.dive);
+      else if (s.mode === "online") sendDive();
+      else cpuShoot();
+    },
     net: onlineMsg,
     netClosed: friendLeft,
     key: (e: KeyboardEvent) => {
@@ -2398,6 +2476,7 @@ export default function App() {
   // First time: show how to play before the first kick
   function kickOff() {
     if (mode === "online") { setLobby({ phase: "menu" }); return; }
+    if (mode === "local") { setPicker({ title: "Player 2: pick your team", current: undefined, onPick: (o) => startLocal(o, 0) }); return; }
     if (load("ps-help") !== "1") { setHelp("start"); return; }
     startGame();
   }
@@ -2448,7 +2527,7 @@ export default function App() {
   const inResult = ui === "result" || ui === "done";
   const taken = g0.turn === "you" ? hud.yourHist.length : hud.cpuHist.length;
   const kickLabel =
-    versus(mode) ? `Round ${inResult ? taken : taken + 1} · ${g0.turn === "you" ? "your kick" : "their kick"}`
+    versus(mode) ? `Round ${inResult ? taken : taken + 1} · ${mode === "local" ? (g0.turn === "you" ? "Player 1" : "Player 2") : g0.turn === "you" ? "your kick" : "their kick"}`
     : mode === "survival" ? `Shot ${inResult ? taken : taken + 1}`
     : `Shot ${Math.min(hud.yourHist.length + 1, TOTAL_SHOTS)} of ${TOTAL_SHOTS}`;
   const taker = `#${(g0.turn === "you" ? team : g0.cpuTeam).squad[g0.takerIdx].n}`;
@@ -2456,7 +2535,7 @@ export default function App() {
     ui === "aim" ? (coarse ? "drag to aim, release to lock" : "click to lock your aim (arrow keys + space also work)")
     : ui === "power" ? (coarse ? "tap to stop the meter in the green" : "click to stop the meter in the green")
     : ui === "save" ? (coarse ? "tap where you think they'll shoot" : "click where you think they'll shoot")
-    : ui === "wait" ? (g0.turn === "you" ? "waiting for your friend's dive..." : "waiting for your friend's shot...")
+    : ui === "wait" ? (mode === "local" ? "pass the phone" : g0.turn === "you" ? "waiting for your friend's dive..." : "waiting for your friend's shot...")
     : "";
   const dots = (hist: Outcome[]) =>
     Array.from({ length: Math.max(TOTAL_SHOTS, hist.length) }, (_, i) => (
@@ -2481,26 +2560,15 @@ export default function App() {
 
   return (
     <main className="game">
-      {teamPick && (
-        <div className="modal" role="dialog" aria-modal="true" aria-label="Change team" onClick={() => setTeamPick(false)}>
-          <div className="card" onClick={(e) => e.stopPropagation()}>
-            <h2 className="sec">Change team</h2>
-            <div className="teamgrid">
-              {TEAMS.map((t) => (
-                <button key={t.name} className={`teamopt ${t.name === team.name ? "on" : ""}`} onClick={() => pickOnlineTeam(t)}>
-                  <Flag name={t.name} />
-                  <span>{t.name}</span>
-                </button>
-              ))}
-            </div>
-            <button className="tool" onClick={() => setTeamPick(false)}>Cancel</button>
-          </div>
-        </div>
-      )}
       {lobby && (
         <div className="modal" role="dialog" aria-modal="true" aria-label="Play a friend" onClick={() => { closeRoom(); setLobby(null); }}>
           <div className="card lobby" onClick={(e) => e.stopPropagation()}>
             <h2 className="sec">Play a Friend</h2>
+            {lobby.phase !== "error" && (
+              <button className="myteam" onClick={() => setPicker({ title: "Your team", current: team.name, onPick: pickOnlineTeam })}>
+                <Flag name={team.name} /> <span>Your team: <b>{team.name}</b></span> <em>Change</em>
+              </button>
+            )}
             {lobby.phase === "menu" && (
               <>
                 <p className="small">Each of you uses your own phone. Pick your team first, then create a room and send your friend the link, or enter the code they send you.</p>
@@ -2534,6 +2602,22 @@ export default function App() {
               </>
             )}
             <button className="tool" onClick={() => { closeRoom(); setLobby(null); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {picker && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label={picker.title} onClick={() => setPicker(null)}>
+          <div className="card" onClick={(e) => e.stopPropagation()}>
+            <h2 className="sec">{picker.title}</h2>
+            <div className="teamgrid">
+              {TEAMS.map((t) => (
+                <button key={t.name} className={`teamopt ${t.name === picker.current ? "on" : ""}`} onClick={() => picker.onPick(t)}>
+                  <Flag name={t.name} />
+                  <span>{t.name}</span>
+                </button>
+              ))}
+            </div>
+            <button className="tool" onClick={() => setPicker(null)}>Cancel</button>
           </div>
         </div>
       )}
@@ -2600,8 +2684,9 @@ export default function App() {
             }))}
           />
 
+          {mode === "local" && <p className="record">Two players, one phone. Take turns shooting and keeping, passing the phone between kicks. Works offline.</p>}
           {mode === "online" && <p className="record">Create a room and send the link to a friend, or enter their 5-character code.</p>}
-          {mode !== "shots" && mode !== "online" && (
+          {mode !== "shots" && mode !== "online" && mode !== "local" && (
             <>
               <h2 className="sec">{mode === "vs" ? "Your record" : mode === "worldcup" ? "Your World Cup" : "High scores"}</h2>
               {mode === "vs"
@@ -2613,7 +2698,7 @@ export default function App() {
           )}
 
           <div className="cta">
-            <button className="restart big" onClick={kickOff}>{mode === "worldcup" ? "Start the World Cup" : mode === "online" ? "Play a friend" : "Kick off!"}</button>
+            <button className="kickoff" onClick={kickOff}><span>{mode === "worldcup" ? "Start the World Cup" : mode === "online" ? "Play a friend" : mode === "local" ? "Pick Player 2" : "Kick off"}</span></button>
             {installEvt && <button className="install" onClick={install}><Icon name="download" size={16} /> Install as an app</button>}
             {!installEvt && iosHint && <p className="small">On iPhone: tap Share, then “Add to Home Screen” to install.</p>}
           </div>
@@ -2623,7 +2708,7 @@ export default function App() {
 
       <div style={{ display: screen === "game" ? "block" : "none" }}>
         <div className="topbar">
-          <button className="tool menubtn" onClick={() => { if (mode === "online") closeRoom(); setScreen("menu"); }} aria-label="Back to menu"><Icon name="chevron-left" size={16} /> Menu</button>
+          <button className="tool menubtn" onClick={() => { if (mode === "online") closeRoom(); setPass(null); setScreen("menu"); }} aria-label="Back to menu"><Icon name="chevron-left" size={16} /> Menu</button>
           <h1 className="minilogo"><span>Penalty</span> <b>Shootout</b></h1>
           <div className="tools">
             <button className="tool sq" onClick={() => setHelp("menu")} aria-label="How to play"><Icon name="help-circle" size={18} /></button>
@@ -2635,8 +2720,8 @@ export default function App() {
           {mode === "worldcup" && <div className="roundbar"><Cup size={24} /> {ROUNDS[cup.current.round]} · vs {g0.cpuTeam.name}</div>}
           {versus(mode) ? (
             <div className="vs">
-              <div className="vsrow"><span className="who">You</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
-              <div className="vsrow"><span className="who">{mode === "worldcup" ? g0.cpuTeam.name : mode === "online" ? "Friend" : "CPU"}</span><b>{hud.cpu}</b><span className="dots">{dots(hud.cpuHist)}</span></div>
+              <div className="vsrow"><span className="who">{mode === "local" ? "Player 1" : "You"}</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
+              <div className="vsrow"><span className="who">{mode === "worldcup" ? g0.cpuTeam.name : mode === "online" ? "Friend" : mode === "local" ? "Player 2" : "CPU"}</span><b>{hud.cpu}</b><span className="dots">{dots(hud.cpuHist)}</span></div>
             </div>
           ) : mode === "survival" ? (
             <span className="score">Streak: {hud.you} · Best: {scores.survival[0]?.s ?? 0}</span>
@@ -2657,6 +2742,13 @@ export default function App() {
             onPointerCancel={() => { aiming.current = false; }}
             aria-label="Penalty pitch. Click to aim, then click again to stop the power meter and shoot."
           />
+          {pass && (
+            <div className="pass" role="dialog" aria-live="polite">
+              <h2>{pass.title}</h2>
+              <p>{pass.sub}</p>
+              <button className="restart big" onClick={pass.go}>{pass.btn}</button>
+            </div>
+          )}
           {tip && !finish && (
             <div className="tip" aria-hidden="true">
               <span className="ring" />
@@ -2676,15 +2768,22 @@ export default function App() {
               <div className="row">
                 {finish.next
                   ? <button className="restart" onClick={() => startGame(true)}>{finish.next} <Icon name="arrow-right" size={18} /></button>
+                  : mode === "local"
+                    ? (
+                      <>
+                        <button className="restart" onClick={() => startLocal(local.current.opp ?? TEAMS[1], local.current.round + 1)}>Rematch</button>
+                        <button className="tool" onClick={changeLocalTeams}>Change teams</button>
+                      </>
+                    )
                   : mode === "online"
                     ? finish.title !== "Friend left" && (
                       <>
                         <button className="restart" disabled={rematch === "me"} onClick={askRematch}>{rematch === "me" ? "Waiting for friend..." : rematch === "them" ? "Accept rematch" : "Rematch"}</button>
-                        <button className="tool" onClick={() => setTeamPick(true)}>Change team</button>
+                        <button className="tool" onClick={() => setPicker({ title: "Change team", current: team.name, onPick: pickOnlineTeam })}>Change team</button>
                       </>
                     )
                     : <button className="restart" onClick={() => startGame()}>{mode === "worldcup" ? "New tournament" : "Play again"}</button>}
-                <button className="tool" onClick={() => { if (mode === "online") closeRoom(); setScreen("menu"); }}>Menu</button>
+                <button className="tool" onClick={() => { if (mode === "online") closeRoom(); setPass(null); setScreen("menu"); }}>Menu</button>
               </div>
             </div>
           )}
