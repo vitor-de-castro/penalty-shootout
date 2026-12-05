@@ -1,0 +1,121 @@
+import { GOAL, H, SPOT, W } from "../game/constants";
+import { live } from "../game/live";
+import type { Team } from "../game/types";
+import { drawCrowd } from "./crowd";
+
+/* ---------- drawing helpers ---------- */
+
+export function drawPitch(ctx: CanvasRenderingContext2D, now: number, level: number, mine: Team, other: Team) {
+  ctx.fillStyle = "#0c3a20";
+  ctx.fillRect(0, 0, W, 240);
+  drawCrowd(ctx, now, level, mine, other);
+  // floodlight glow
+  for (const gx of [70, W - 70]) {
+    const glow = ctx.createRadialGradient(gx, 0, 10, gx, 0, 260);
+    glow.addColorStop(0, "rgba(255,255,230,0.22)");
+    glow.addColorStop(1, "rgba(255,255,230,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, 240);
+  }
+  // advertising boards
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(0, 60, W, 28);
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.fillRect(0, 60, W, 2);
+  for (let x = 10, i = 0; x < W; x += 120, i++) {
+    ctx.fillStyle = i % 2 === 0 ? "#2563eb" : "#475569";
+    ctx.fillRect(x, 67, 90, 14);
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.fillRect(x + 10, 72, 40, 4);
+  }
+
+  // grass with mowing stripes that get wider towards the camera
+  const grass = ctx.createLinearGradient(0, 240, 0, H);
+  grass.addColorStop(0, "#15803d");
+  grass.addColorStop(1, "#166534");
+  ctx.fillStyle = grass;
+  ctx.fillRect(0, 240, W, H - 240);
+  const bands = 8;
+  for (let k = 0; k < bands; k += 2) {
+    const y0 = 240 + (H - 240) * Math.pow(k / bands, 1.5);
+    const y1 = 240 + (H - 240) * Math.pow((k + 1) / bands, 1.5);
+    ctx.fillStyle = "rgba(255,255,255,0.045)";
+    ctx.fillRect(0, y0, W, y1 - y0);
+  }
+
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, 240); ctx.lineTo(W, 240); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(290, 240); ctx.lineTo(270, 295); ctx.lineTo(530, 295); ctx.lineTo(510, 240); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(120, 240); ctx.lineTo(70, 475); ctx.moveTo(680, 240); ctx.lineTo(730, 475); ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.ellipse(SPOT.x, SPOT.y + 12, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+// Where the ball last hit the net, so the net can ripple outwards from that spot
+export function netPush(px: number, py: number): [number, number] {
+  if (!live.netRipple) return [0, 0];
+  const dt = (performance.now() - live.netRipple.t0) / 1000;
+  if (dt > 1.6) return [0, 0];
+  const dx = px - live.netRipple.x, dy = py - live.netRipple.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const amp = 9 * Math.exp(-dist / 70) * Math.exp(-dt * 2.6) * Math.sin(dist / 8 - dt * 20);
+  return [(dx / dist) * amp, (dy / dist) * amp];
+}
+
+// Goal net with depth: a smaller back panel, side and roof nets
+export function drawNet(ctx: CanvasRenderingContext2D) {
+  const { x, y, w, h } = GOAL;
+  const inset = 26, rise = 14;
+  const bx = x + inset, by = y + rise, bw = w - inset * 2, bh = h - rise;
+  ctx.fillStyle = "rgba(0,0,0,0.32)";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(bx + bw, by); ctx.lineTo(bx, by); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.lineTo(bx, by + bh); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+
+  ctx.strokeStyle = "rgba(255,255,255,0.2)";
+  ctx.lineWidth = 1;
+  for (let gx = bx; gx <= bx + bw; gx += 14) {
+    ctx.beginPath();
+    for (let gy = by; gy <= by + bh + 0.1; gy += 6) { const [ox, oy] = netPush(gx, gy); if (gy === by) ctx.moveTo(gx + ox, gy + oy); else ctx.lineTo(gx + ox, gy + oy); }
+    ctx.stroke();
+  }
+  for (let gy = by; gy <= by + bh; gy += 14) {
+    ctx.beginPath();
+    for (let gx = bx; gx <= bx + bw + 0.1; gx += 6) { const [ox, oy] = netPush(gx, gy); if (gx === bx) ctx.moveTo(gx + ox, gy + oy); else ctx.lineTo(gx + ox, gy + oy); }
+    ctx.stroke();
+  }
+  for (let i = 0; i <= 8; i++) {
+    ctx.beginPath(); ctx.moveTo(x + (w * i) / 8, y); ctx.lineTo(bx + (bw * i) / 8, by); ctx.stroke();
+  }
+  for (let i = 0; i <= 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + (h * i) / 6); ctx.lineTo(bx, by + (bh * i) / 6);
+    ctx.moveTo(x + w, y + (h * i) / 6); ctx.lineTo(bx + bw, by + (bh * i) / 6);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.strokeRect(bx, by, bw, bh);
+}
+
+export function drawFrame(ctx: CanvasRenderingContext2D) {
+  const { x, y, w, h } = GOAL;
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  for (const px of [x, x + w]) { ctx.beginPath(); ctx.ellipse(px, y + h + 3, 15, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const frame = () => {
+    ctx.beginPath();
+    ctx.moveTo(x, y + h); ctx.lineTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h);
+  };
+  frame();
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 8;
+  ctx.stroke();
+  frame();
+  ctx.strokeStyle = "rgba(100,116,139,0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}

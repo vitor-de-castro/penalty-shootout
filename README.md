@@ -8,27 +8,27 @@ A football penalty shootout game for the browser and phone. Pick one of 16 natio
 
 ## Ways to play
 
-- **vs Computer** – a classic shootout against the AI keeper.
-- **Survival** – keep scoring until you miss.
-- **World Cup** – a knockout tournament, round by round, to lift the trophy.
-- **Play a Friend (online)** – share a 5-letter room code or link and play over a direct peer-to-peer connection. No account, no server of my own. Includes rematch and team change.
-- **Pass the Phone** – two players, one device, with a hand-off screen between kicks.
-- **Practice** – five penalties with no pressure.
+- **vs Computer**: a classic shootout against the AI keeper.
+- **Survival**: keep scoring until you miss.
+- **World Cup**: a knockout tournament, round by round, to lift the trophy.
+- **Play a Friend (online)**: share a 5-letter room code or link and play over a direct peer-to-peer connection. No account and no game server of my own. Includes rematch and team change.
+- **Pass the Phone**: two players, one device, with a hand-off screen between kicks. Works offline.
+- **Practice**: five penalties with no pressure.
 
 ## Features
 
 - Three difficulty levels and keeper personalities (Gambler, Reader, Wall) that behave differently.
 - Aim, then time a power meter. Too much power sends the ball over the bar.
-- Early finish when a team can no longer be caught, then sudden death if still level.
+- Shootout rules: five kicks each, finishing early once a side can no longer be caught, then sudden death if level.
 - Goalkeeper dive animations, net ripples, kits that never clash, and a cartoon World Cup trophy.
-- Sound effects synthesised in code with the Web Audio API. No audio files.
-- Installable PWA with offline support, optimised for mobile touch.
-- Anonymous, cookie-free visit counts (GoatCounter). No personal data is collected.
+- Sound effects, menu music and a losing "wah wah" tune, all synthesised in code with the Web Audio API. No audio files.
+- Installable PWA with offline support, built for mobile touch.
+- Optional anonymous visit counts (GoatCounter, no cookies). Off unless configured.
 
 ## Built with
 
 - **React 19** and **TypeScript**
-- **Vite** for development and builds
+- **Vite** for development and builds, **Vitest** for tests
 - **HTML Canvas 2D** for the pitch, ball, keeper and net, drawn in code with a `requestAnimationFrame` loop
 - **PeerJS** (WebRTC) for online play
 - **Web Audio API** for sound
@@ -37,37 +37,54 @@ A football penalty shootout game for the browser and phone. Pick one of 16 natio
 
 ## Run it locally
 
-You need a recent Node.js (20.19+ or 22.12+).
+You need Node.js 20.19+ or 22.12+.
 
 ```bash
-git clone <this repository's URL>
-cd <project folder>
+git clone https://github.com/vitor-de-castro/penalty-shootout.git
+cd penalty-shootout
 npm install
 npm run dev
 ```
 
-Other commands:
-
 | Command | What it does |
 | --- | --- |
+| `npm run dev` | Start the dev server |
 | `npm run build` | Type-check and build for production into `dist/` |
 | `npm run preview` | Serve the production build locally |
+| `npm test` | Run the automated tests |
 | `npm run lint` | Run Oxlint |
 
 ## Project layout
 
 ```
-public/      Icons, flags, manifest and service worker
-src/App.tsx  Game logic, drawing and UI
-src/online.ts  Peer-to-peer connection (PeerJS)
-src/App.css  Styles
+public/            Icons, flags, web manifest, service worker, link-preview image
+src/
+  App.tsx          The game controller: state, input, turn flow, online and local play
+  online.ts        Peer-to-peer connection (PeerJS)
+  analytics.ts     Optional anonymous counts (GoatCounter)
+  game/            Rules and data, no drawing
+    rules.ts         Is the shootout over? Who kicks next?
+    engine.ts        Keeper dive maths, power meter, new game state
+    config.ts        Difficulty, keeper styles, dive positions, modes
+    teams.ts         16 teams, squads, kits that never clash
+    storage.ts       Saved scores and settings
+    live.ts          Settings that change while playing
+  canvas/          Everything drawn on the canvas: pitch, crowd, net, players, ball, HUD
+  audio/           Synthesised sound effects and menu music
+  components/      React pieces: menu, lobby, team picker, carousel, trophy, icons
 ```
+
+The pure game rules live in `src/game` and have unit tests next to them (`*.test.ts`), so they can be checked without a browser.
+
+## Optional analytics
+
+Visit and event counts use [GoatCounter](https://www.goatcounter.com): no cookies, no personal data, and nothing is sent unless you set it up. To switch it on, create a GoatCounter site and set the environment variable `VITE_GOATCOUNTER` to your site code (the part before `.goatcounter.com`), then rebuild. See `.env.example`.
 
 ## How it was built
 
-I designed and directed this project and tested it on real devices. The code was written with AI assistance and I iterated on it through feedback on gameplay, design and bugs.
+I designed and directed this project and tested it on real devices. The code was written with AI assistance (Claude), and I iterated on it through feedback on gameplay, design and bugs.
 
 ## Author
 
-Vitor de Castro, full-stack developer.
+Vitor de Castro, full-stack developer based in Bordeaux, France.
 [Portfolio](https://vitor-de-castro.github.io/)
