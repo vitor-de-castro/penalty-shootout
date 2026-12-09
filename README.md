@@ -22,6 +22,8 @@ A football penalty shootout game for the browser and phone. Pick one of 16 natio
 - Shootout rules: five kicks each, finishing early once a side can no longer be caught, then sudden death if level.
 - Goalkeeper dive animations, net ripples, kits that never clash, and a cartoon World Cup trophy.
 - Sound effects, menu music and a losing "wah wah" tune, all synthesised in code with the Web Audio API. No audio files.
+- Available in **English, French and Portuguese**: picked from the phone's language on the first visit, switchable on the home screen.
+- A full-screen result at the end of each match (score with flags, kick-by-kick recap, a few stats) and a **Share result** button that builds a picture of the result and opens the phone's share sheet.
 - Installable PWA with offline support, built for mobile touch.
 - Optional anonymous visit counts (GoatCounter, no cookies). Off unless configured.
 
@@ -61,6 +63,8 @@ public/            Icons, flags, web manifest, service worker, link-preview imag
 src/
   App.tsx          The game controller: state, input, turn flow, online and local play
   online.ts        Peer-to-peer connection (PeerJS)
+  share.ts         Draws the shareable result picture and opens the share sheet
+  i18n/            Translations (en, fr, pt) and the t() helper; a test checks every key exists in every language
   analytics.ts     Optional anonymous counts (GoatCounter)
   game/            Rules and data, no drawing
     rules.ts         Is the shootout over? Who kicks next?
@@ -71,7 +75,7 @@ src/
     live.ts          Settings that change while playing
   canvas/          Everything drawn on the canvas: pitch, crowd, net, players, ball, HUD
   audio/           Synthesised sound effects and menu music
-  components/      React pieces: menu, lobby, team picker, carousel, trophy, icons
+  components/      React pieces: menu, end-of-match screen, lobby, team picker, carousel, trophy, icons
 ```
 
 The pure game rules live in `src/game` and have unit tests next to them (`*.test.ts`), so they can be checked without a browser.

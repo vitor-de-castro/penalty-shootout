@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
+import { t } from "../i18n";
 import { Icon } from "./Icon";
 
 export interface Slide { key: string; node: ReactNode }
@@ -44,7 +45,7 @@ export function Carousel({ slides, index, onChange, label, size }: {
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } else if (e.key === "ArrowRight") { e.preventDefault(); go(1); } }}
     >
-      <button className="arrow l" aria-label="Previous" disabled={index === 0} onClick={() => go(-1)}><Icon name="chevron-left" size={22} /></button>
+      <button className="arrow l" aria-label={t("previous")} disabled={index === 0} onClick={() => go(-1)}><Icon name="chevron-left" size={22} /></button>
       <div className={`track ${size}`} ref={box} onScroll={onScroll}>
         {slides.map((sl, i) => (
           <div key={sl.key} className={`slide ${i === index ? "on" : ""}`} aria-current={i === index} onClick={() => i !== index && onChange(i)}>
@@ -52,7 +53,7 @@ export function Carousel({ slides, index, onChange, label, size }: {
           </div>
         ))}
       </div>
-      <button className="arrow r" aria-label="Next" disabled={index === slides.length - 1} onClick={() => go(1)}><Icon name="chevron-right" size={22} /></button>
+      <button className="arrow r" aria-label={t("next")} disabled={index === slides.length - 1} onClick={() => go(1)}><Icon name="chevron-right" size={22} /></button>
       <div className="pips" aria-hidden="true">{slides.map((sl, i) => <i key={sl.key} className={i === index ? "on" : ""} />)}</div>
     </div>
   );

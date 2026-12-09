@@ -1,5 +1,6 @@
 import { TEAMS } from "../game/teams";
 import type { Team } from "../game/types";
+import { t, teamName } from "../i18n";
 import { Flag } from "./TeamParts";
 
 interface Props {
@@ -16,14 +17,14 @@ export function TeamPicker({ title, current, onPick, onClose }: Props) {
       <div className="card" onClick={(e) => e.stopPropagation()}>
         <h2 className="sec">{title}</h2>
         <div className="teamgrid">
-          {TEAMS.map((t) => (
-            <button key={t.name} className={`teamopt ${t.name === current ? "on" : ""}`} onClick={() => onPick(t)}>
-              <Flag name={t.name} />
-              <span>{t.name}</span>
+          {TEAMS.map((tm) => (
+            <button key={tm.name} className={`teamopt ${tm.name === current ? "on" : ""}`} onClick={() => onPick(tm)}>
+              <Flag name={tm.name} />
+              <span>{teamName(tm.name)}</span>
             </button>
           ))}
         </div>
-        <button className="tool" onClick={onClose}>Cancel</button>
+        <button className="tool" onClick={onClose}>{t("cancel")}</button>
       </div>
     </div>
   );

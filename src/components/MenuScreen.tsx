@@ -1,7 +1,8 @@
 import { analyticsEnabled } from "../analytics";
-import { DIFFS, MODES, ROUNDS } from "../game/config";
+import { DIFFS, MODES } from "../game/config";
 import { TEAMS, WC_TITLES } from "../game/teams";
 import type { DiffId, Mode, Scores, Team } from "../game/types";
+import { LANGS, getLang, recordLine, roundName, setLang, t, teamName, type Key } from "../i18n";
 import { Carousel } from "./Carousel";
 import { Cup } from "./Cup";
 import { HeroBall } from "./HeroBall";
@@ -30,14 +31,14 @@ interface Props {
 // The home screen: logo, mode / difficulty / team pickers, records and the kick-off button
 export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, scores, musicOn, mute, canInstall, iosHint, onHelp, onMusic, onKickOff, onInstall }: Props) {
   const cupLine = scores.cup.r < 0
-    ? <>No tournament played yet</>
-    : <><Cup size={26} /> {scores.cup.t} {scores.cup.t === 1 ? "title" : "titles"} · furthest run: {ROUNDS[scores.cup.r]}</>;
+    ? <>{t("noCup")}</>
+    : <><Cup size={26} /> {scores.cup.t} {t(scores.cup.t === 1 ? "titleOne" : "titleMany")} · {t("furthest")}: {roundName(scores.cup.r)}</>;
 
   return (
     <section className="menu">
       <header className="hero">
-        <button className="helpbtn" onClick={onHelp}><Icon name="help-circle" size={14} /> How to play</button>
-        <button className="musicbtn" onClick={onMusic} aria-pressed={musicOn && !mute}><Icon name={musicOn && !mute ? "music" : "volume-x"} size={14} /> {musicOn && !mute ? "Music on" : "Music off"}</button>
+        <button className="helpbtn" onClick={onHelp}><Icon name="help-circle" size={14} /> {t("howToPlay")}</button>
+        <button className="musicbtn" onClick={onMusic} aria-pressed={musicOn && !mute}><Icon name={musicOn && !mute ? "music" : "volume-x"} size={14} /> {musicOn && !mute ? t("musicOn") : t("musicOff")}</button>
         <HeroBall />
         <h1 className="logo">
           <span className="sr">Penalty Shootout</span>
@@ -51,56 +52,61 @@ export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, scores, m
             <text className="t2" x="22" y="182" textLength="350" lengthAdjust="spacingAndGlyphs">SHOOTOUT</text>
           </svg>
         </h1>
-        <p className="tag">Pick a nation. Beat the keeper. <b>Win the shootout.</b></p>
+        <p className="tag">{t("tagA")} <b>{t("tagB")}</b></p>
+        <div className="langs" role="group" aria-label={t("language")}>
+          {LANGS.map((l) => (
+            <button key={l.id} className={getLang() === l.id ? "on" : ""} aria-pressed={getLang() === l.id} lang={l.id} title={l.name} onClick={() => setLang(l.id)}>{l.label}</button>
+          ))}
+        </div>
       </header>
 
-      <h2 className="sec">Choose your mode</h2>
-      <p className="sub">Swipe, or use the arrows</p>
+      <h2 className="sec">{t("chooseMode")}</h2>
+      <p className="sub">{t("swipe")}</p>
       <Carousel
-        label="Game mode"
+        label={t("gameMode")}
         size="lg"
         index={Math.max(0, MODES.findIndex((m) => m.id === mode))}
         onChange={(i) => onMode(MODES[i].id)}
-        slides={MODES.map((m) => ({ key: m.id, node: <>{m.icon === "trophy" ? <Cup size={52} /> : <Icon name={m.icon} size={38} />}<b>{m.name}</b><span>{m.desc}</span></> }))}
+        slides={MODES.map((m) => ({ key: m.id, node: <>{m.icon === "trophy" ? <Cup size={52} /> : <Icon name={m.icon} size={38} />}<b>{t(`mode.${m.id}.name` as Key)}</b><span>{t(`mode.${m.id}.desc` as Key)}</span></> }))}
       />
 
-      <h2 className="sec">Difficulty</h2>
+      <h2 className="sec">{t("difficulty")}</h2>
       <Carousel
-        label="Difficulty"
+        label={t("difficulty")}
         size="df"
         index={(Object.keys(DIFFS) as DiffId[]).indexOf(diff)}
         onChange={(i) => onDiff((Object.keys(DIFFS) as DiffId[])[i])}
-        slides={(Object.keys(DIFFS) as DiffId[]).map((d) => ({ key: d, node: <><b>{DIFFS[d].name}</b><span>{DIFFS[d].desc}</span></> }))}
+        slides={(Object.keys(DIFFS) as DiffId[]).map((d) => ({ key: d, node: <><b>{t(`diff.${d}.name` as Key)}</b><span>{t(`diff.${d}.desc` as Key)}</span></> }))}
       />
 
-      <h2 className="sec">Pick your team</h2>
+      <h2 className="sec">{t("pickTeam")}</h2>
       <Carousel
-        label="Team"
+        label={t("team")}
         size="sm"
-        index={Math.max(0, TEAMS.findIndex((t) => t.name === team.name))}
+        index={Math.max(0, TEAMS.findIndex((x) => x.name === team.name))}
         onChange={(i) => onTeam(TEAMS[i])}
-        slides={TEAMS.map((t) => ({
-          key: t.name,
+        slides={TEAMS.map((tm) => ({
+          key: tm.name,
           node: (
             <>
-              <span className="stars" aria-label={`${WC_TITLES[t.name] ?? 0} World Cup titles`}>
-                {Array.from({ length: WC_TITLES[t.name] ?? 0 }, (_, i) => <Star key={i} />)}
+              <span className="stars" aria-label={t("cupTitlesAria", { n: WC_TITLES[tm.name] ?? 0 })}>
+                {Array.from({ length: WC_TITLES[tm.name] ?? 0 }, (_, i) => <Star key={i} />)}
               </span>
-              <Flag name={t.name} />
-              <span className="kitrow"><KitPiece t={t} part="shirt" /><KitPiece t={t} part="shorts" /></span>
-              <b className="tname">{t.name}</b>
+              <Flag name={tm.name} />
+              <span className="kitrow"><KitPiece t={tm} part="shirt" /><KitPiece t={tm} part="shorts" /></span>
+              <b className="tname">{teamName(tm.name)}</b>
             </>
           ),
         }))}
       />
 
-      {mode === "local" && <p className="record">Two players, one phone. Take turns shooting and keeping, passing the phone between kicks. Works offline.</p>}
-      {mode === "online" && <p className="record">Create a room and send the link to a friend, or enter their 5-character code.</p>}
+      {mode === "local" && <p className="record">{t("localInfo")}</p>}
+      {mode === "online" && <p className="record">{t("onlineInfo")}</p>}
       {mode !== "shots" && mode !== "online" && mode !== "local" && (
         <>
-          <h2 className="sec">{mode === "vs" ? "Your record" : mode === "worldcup" ? "Your World Cup" : "High scores"}</h2>
+          <h2 className="sec">{mode === "vs" ? t("yourRecord") : mode === "worldcup" ? t("yourWorldCup") : t("highScores")}</h2>
           {mode === "vs"
-            ? <p className="record">{scores.vs.w} {scores.vs.w === 1 ? "win" : "wins"} · {scores.vs.l} {scores.vs.l === 1 ? "loss" : "losses"}</p>
+            ? <p className="record">{recordLine(scores.vs.w, scores.vs.l)}</p>
             : mode === "worldcup"
               ? <p className="record">{cupLine}</p>
               : <ScoreTable list={scores.survival} />}
@@ -108,12 +114,12 @@ export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, scores, m
       )}
 
       <div className="cta">
-        <button className="kickoff" onClick={onKickOff}><span>{mode === "worldcup" ? "Start the World Cup" : mode === "online" ? "Play a friend" : mode === "local" ? "Pick Player 2" : "Kick off"}</span></button>
-        {canInstall && <button className="install" onClick={onInstall}><Icon name="download" size={16} /> Install as an app</button>}
-        {!canInstall && iosHint && <p className="small">On iPhone: tap Share, then “Add to Home Screen” to install.</p>}
+        <button className="kickoff" onClick={onKickOff}><span>{mode === "worldcup" ? t("startWC") : mode === "online" ? t("playFriendBtn") : mode === "local" ? t("pickP2") : t("kickOff")}</span></button>
+        {canInstall && <button className="install" onClick={onInstall}><Icon name="download" size={16} /> {t("install")}</button>}
+        {!canInstall && iosHint && <p className="small">{t("iosHint")}</p>}
       </div>
-      <p className="small foot">Made with React, TypeScript and Vite · works offline once loaded</p>
-      {analyticsEnabled && <p className="small foot">Anonymous visit counts, no cookies.</p>}
+      <p className="small foot">{t("made")}</p>
+      {analyticsEnabled && <p className="small foot">{t("anon")}</p>}
     </section>
   );
 }

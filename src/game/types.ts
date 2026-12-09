@@ -15,7 +15,28 @@ export interface Score { s: number; t: string; d: string }
 export interface Scores { shots: Score[]; survival: Score[]; vs: { w: number; l: number }; cup: { t: number; r: number } }
 export interface Hud { you: number; cpu: number; yourHist: Outcome[]; cpuHist: Outcome[] }
 export interface Banner { text: string; tone: "good" | "bad" | "neutral" }
-export interface Finish { title: string; detail: string; newBest: boolean; next?: string; trophy?: boolean }
+export interface Finish {
+  kind: "win" | "lose" | "round" | "champ" | "out" | "score" | "left";
+  title: string;
+  sub: string;
+  win: boolean;
+  versus: boolean;           // show both teams and the score
+  recap: boolean;            // show the kick-by-kick table
+  myTeam: string;            // team ids (English names); display with teamName()
+  theirTeam: string;
+  youLabel: string;
+  themLabel: string;
+  you: number;
+  cpu: number;
+  yourHist: Outcome[];
+  cpuHist: Outcome[];
+  lastMissIdx: number;       // your last kick that was not a goal, or -1
+  stats: string[];
+  newBest: boolean;
+  next?: string;
+  trophy?: boolean;
+  shareText: string;
+}
 
 export interface Game {
   mode: Mode;
@@ -39,4 +60,6 @@ export interface Game {
   cheerPower: number;
   cpuTeam: Team;
   takerIdx: number; // which of PLAYERS is taking the current kick
+  perfect: number;  // your shots stopped right in the green zone
+  corners: number;  // your goals in the top corners
 }
