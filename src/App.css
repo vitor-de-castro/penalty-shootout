@@ -402,3 +402,9 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .randq rect { fill: rgba(0,0,0,.25); stroke: rgba(255,255,255,.85); stroke-width: 2.5; stroke-dasharray: 7 5; }
 .randq text { font: 400 58px "Anton", Impact, sans-serif; fill: #fde047; }
 .randkit { height: 50px; }
+
+.randq text { font: 800 44px Inter, system-ui, sans-serif; }
+.randpiece { display: block; width: 58px; height: 50px; border-radius: 8px; border: 2.5px dashed rgba(255,255,255,.55); background: rgba(0,0,0,.18); box-sizing: border-box; }
+
+.randkit { width: 128px; height: 50px; display: block; }
+.randkit path { fill: rgba(0,0,0,.18); stroke: rgba(255,255,255,.6); stroke-width: 1.4; stroke-dasharray: 3.2 2.6; stroke-linejoin: round; }

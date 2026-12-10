@@ -86,9 +86,9 @@ Visit and event counts use [GoatCounter](https://www.goatcounter.com): no cookie
 
 ## How it was built
 
-I designed and directed this project and tested it on real devices. The code was written with AI assistance (Claude), and I iterated on it through feedback on gameplay, design and bugs.
+I designed and directed this project and tested it on real devices. The code was written with AI assistance, and I iterated on it through feedback on gameplay, design and bugs.
 
 ## Author
 
-Vitor de Castro, full-stack developer based in Bordeaux, France.
+Vitor de Castro, full-stack developer based in France.
 [Portfolio](https://vitor-de-castro.github.io/)
