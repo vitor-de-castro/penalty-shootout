@@ -39,6 +39,6 @@ export function isShootoutOver(s: Tally): boolean {
 }
 
 /** Which player (index into the squad) takes the next kick for that side. */
-export function takerIndex(turn: "you" | "cpu", yourKicks: number, cpuKicks: number): number {
-  return (turn === "you" ? yourKicks : cpuKicks + 2) % NUMBERS.length;
+export function takerIndex(turn: "you" | "cpu", yourKicks: number, cpuKicks: number, youOffset = 0, cpuOffset = 2): number {
+  return (turn === "you" ? yourKicks + youOffset : cpuKicks + cpuOffset) % NUMBERS.length;
 }

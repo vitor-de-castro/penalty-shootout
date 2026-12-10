@@ -12,6 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/anton": "^5.3.1",
     "peerjs": "^1.5.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -28,6 +29,6 @@
   },
   "description": "A football penalty shootout game for the browser and phone, with online play, World Cup mode and pass-the-phone.",
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   }
 }

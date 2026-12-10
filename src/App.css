@@ -380,3 +380,9 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .pass-role em { font-style: normal; opacity: .8; font-size: .9rem; }
 .pass-sub { margin: 4px 0 10px; max-width: 320px; font-weight: 600; font-size: 1.02rem; }
 .passscreen .restart.big { margin-top: 4px; min-width: 220px; }
+
+.oppq { font: 400 46px/1 "Anton", Impact, sans-serif; height: 44px; display: grid; place-items: center; color: #fde047; }
+.names { display: flex; gap: 8px; margin: 0 0 10px; }
+.nameinput { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 2px solid rgba(255,255,255,.25); background: rgba(0,0,0,.28); color: #fff; font-size: 16px; font-weight: 700; text-align: center; }
+.nameinput:focus { outline: none; border-color: #fde047; }
+@media (max-width: 640px) { .herotools { flex-direction: column; align-items: flex-start; } }

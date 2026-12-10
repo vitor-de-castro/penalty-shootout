@@ -1,4 +1,4 @@
-const CACHE = "ps-v32";
+const CACHE = "ps-v33";
 const FLAGS = ["br", "de", "it", "ar", "fr", "es", "gb-eng", "nl", "pt", "jp", "ma", "mx", "sn", "uy", "hr", "co"].map((c) => `/flags/${c}.svg`);
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.ico", "/favicon-32.png", "/icon-192.png", "/icon-512.png", ...FLAGS];
 
@@ -17,12 +17,13 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
-  // pages: network first (so updates arrive), fall back to the cached shell when offline
+  // pages: show the cached shell straight away and refresh it in the background (an update shows on the next visit)
   if (req.mode === "navigate") {
     e.respondWith(
-      fetch(req)
-        .then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put("/", copy)); return r; })
-        .catch(() => caches.match("/")),
+      caches.match("/").then((hit) => {
+        const net = fetch(req).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put("/", copy)); return r; });
+        return hit ? (net.catch(() => {}), hit) : net.catch(() => caches.match("/"));
+      }),
     );
     return;
   }

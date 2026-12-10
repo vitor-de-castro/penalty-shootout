@@ -5,7 +5,7 @@ import { music } from "./audio/music";
 import { ac, applyAmbient, hasAmbient, roar, sfx } from "./audio/sound";
 import { drawBall } from "./canvas/ball";
 import { drawCountdown, drawMeter, drawReticle } from "./canvas/hud";
-import { withCel } from "./canvas/cel";
+import { drawCel } from "./canvas/cel";
 import { NO_MOOD, drawKeeper, drawTaker, type Mood } from "./canvas/people";
 import { drawFrame, drawNet, drawPitch } from "./canvas/pitch";
 import { Cup } from "./components/Cup";
@@ -24,7 +24,7 @@ import { live } from "./game/live";
 import { clamp, lerp, shuffle } from "./game/math";
 import { isShootoutOver, takerIndex } from "./game/rules";
 import { load, loadScores, store } from "./game/storage";
-import { GK_IDX, TEAMS, awayKit, numberOn, pickKeeperKit } from "./game/teams";
+import { GK_IDX, TEAMS, awayKit, numberOn, pickKeeperKit, seededRandom } from "./game/teams";
 import { roundName, t, teamName, tipText, useLang, type Key } from "./i18n";
 import type { Banner, DiffId, Dive, Finish, Game, Hud, InstallEvent, Mode, Outcome, Particle, Phase, Point, Scores, Team } from "./game/types";
 import { cleanCode, hostRoom, joinRoom, newCode, type Msg, type Room } from "./online";
@@ -50,6 +50,9 @@ export default function App() {
   const [curve, setCurve] = useState<-1 | 0 | 1>(0);
   const [mute, setMute] = useState(() => load("ps-mute") === "1");
   const [vib, setVib] = useState(() => load("ps-vib") !== "0");
+  const [names, setNames] = useState<[string, string]>(() => [load("ps-p1") ?? "", load("ps-p2") ?? ""]);
+  const [oppName, setOppName] = useState<string>(() => load("ps-opp") ?? "");
+  const p1 = names[0].trim() || t("p1"), p2 = names[1].trim() || t("p2");
   const [diff, setDiff] = useState<DiffId>(() => { const d = load("ps-diff"); return d === "easy" || d === "hard" ? d : "normal"; });
   const [help, setHelp] = useState<"menu" | "start" | null>(null);
   const [lobby, setLobby] = useState<null | { phase: "menu" | "hosting" | "joining" | "error"; code?: string; msg?: string }>(null);
@@ -94,7 +97,10 @@ export default function App() {
     store("ps-team", team.name);
     store("ps-mode2", mode);
     store("ps-diff", diff);
-  }, [team, mode, diff]);
+    store("ps-p1", names[0]);
+    store("ps-p2", names[1]);
+    store("ps-opp", oppName);
+  }, [team, mode, diff, names, oppName]);
 
   // The crowd murmur belongs to the match, so it is silent on the home screen
   useEffect(() => { if (hasAmbient()) applyAmbient(screen === "game"); }, [screen]);
@@ -168,8 +174,17 @@ export default function App() {
       let kit = kicker;
       // goalkeeper kits: new colours every match and round, never the same as the shooter's kit
       if (!s.gk) {
-        const m = pickKeeperKit(mine, other, lastGk.current);
-        s.gk = { mine: m, theirs: pickKeeperKit(other, mine, [...lastGk.current, m]) };
+        if (s.mode === "online") {
+          // both phones draw the same colours: host team first, from a seed they share
+          const hostFirst = onl.current.host;
+          const rnd = seededRandom(`${hostFirst ? mine.name : other.name}|${hostFirst ? other.name : mine.name}|${onl.current.round}`);
+          const a = pickKeeperKit(hostFirst ? mine : other, hostFirst ? other : mine, [], rnd);
+          const b = pickKeeperKit(hostFirst ? other : mine, hostFirst ? mine : other, [a], rnd);
+          s.gk = hostFirst ? { mine: a, theirs: b } : { mine: b, theirs: a };
+        } else {
+          const m = pickKeeperKit(mine, other, lastGk.current);
+          s.gk = { mine: m, theirs: pickKeeperKit(other, mine, [...lastGk.current, m]) };
+        }
         lastGk.current = [s.gk.mine, s.gk.theirs];
       }
       if (s.takerIdx === GK_IDX) {
@@ -197,7 +212,12 @@ export default function App() {
       else if (s.phase === "done") pose = keeperPose(s.dive, 1);
       else { pose.x = 400 + Math.sin(now / 220) * 8; pose.y = 195 + Math.sin(now / 300) * 2; }
       const keeperLook = (s.turn === "you" ? other : mine).squad[GK_IDX];
-      withCel(ctx, pose.x - 115, pose.y - 125, 230, 220, (c) => drawKeeper(c, pose.x, pose.y, pose.rot, pose.raise, pose.kind, now, keeperColor, keeperLook.skin, keeperLook.hair, numberOn(keeperColor)));
+      // poses are rounded to a few steps so the cel-shaded sprite can be reused from a cache
+      const qRot = Math.round(pose.rot * 20) / 20, qRaise = Math.round(pose.raise * 20) / 20;
+      const qNow = Math.round(now / 160 / (Math.PI / 8)) * (Math.PI / 8) * 160; // the glove bob, in 16 steps
+      const keeperNum = numberOn(keeperColor);
+      drawCel(ctx, `k|${keeperColor}|${keeperLook.skin}|${keeperLook.hair}|${qRot}|${qRaise}|${pose.kind}|${pose.raise < 0.05 ? qNow % (Math.PI * 160 * 2) : 0}`, pose.x, pose.y, 230, 220, 115, 125,
+        (c, ax, ay) => drawKeeper(c, ax, ay, qRot, qRaise, pose.kind, qNow, keeperColor, keeperLook.skin, keeperLook.hair, keeperNum));
       drawFrame(ctx);
 
       // taker
@@ -280,7 +300,11 @@ export default function App() {
       ctx.fillStyle = "rgba(0,0,0,0.3)";
       ctx.beginPath(); ctx.ellipse(tx, ty + 2 * sc, 26 * sc, 6 * sc, 0, 0, Math.PI * 2); ctx.fill();
       const kickArg = s.phase === "aim" || s.phase === "power" || s.phase === "save" || s.phase === "wait" ? null : kick;
-      withCel(ctx, tx - 75 * sc, ty - 165 * sc, 150 * sc, 190 * sc, (c) => drawTaker(c, tx, ty, sc, swing, kickArg, kit, celebrate, player, moving, 0, mood, false));
+      const q = (v: number, n: number) => Math.round(v * n) / n;
+      const qSwing = q(swing, 4), qKick = kickArg === null ? -1 : q(kickArg, 12), qCel = q(celebrate, 10), qHands = q(mood.hands, 10), qSlump = q(mood.slump, 10);
+      drawCel(ctx, `t|${kit.name}|${kit.shirt}|${kit.shorts}|${kit.socks}|${kit.num}|${kit.stripe ?? ""}|${kit.check ?? ""}|${player.n}|${player.skin}|${player.hair}|${player.style}|${player.boots}|${sc}|${moving ? qSwing : 0}|${qKick}|${qCel}|${qHands}|${qSlump}`,
+        tx, ty, 150 * sc, 190 * sc, 75 * sc, 165 * sc,
+        (c, ax, ay) => drawTaker(c, ax, ay, sc, moving ? qSwing : 0, kickArg === null ? null : qKick, kit, qCel, player, moving, 0, { hands: qHands, slump: qSlump }, false));
       if (!preKick) drawBall(ctx, bx, by, br, spin, shadow);
 
       if (s.phase === "aim") drawReticle(ctx, s.hover.x, s.hover.y, "#fde047");
@@ -423,8 +447,8 @@ export default function App() {
     const mineId = teamRef.current.name;
     const theirId = s.cpuTeam.name;
     const lastMiss = s.yourHist.reduce((acc, o, i) => (o !== "goal" ? i : acc), -1);
-    const youLabel = s.mode === "local" ? t("p1") : t("you");
-    const themLabel = s.mode === "local" ? t("p2") : s.mode === "online" ? t("friend") : t("cpu");
+    const youLabel = s.mode === "local" ? p1 : t("you");
+    const themLabel = s.mode === "local" ? p2 : s.mode === "online" ? t("friend") : t("cpu");
     const base = {
       win: false, versus: true, recap: true, myTeam: mineId, theirTeam: theirId, youLabel, themLabel,
       you: s.you, cpu: s.cpu, yourHist: [...s.yourHist], cpuHist: [...s.cpuHist],
@@ -506,7 +530,9 @@ export default function App() {
     const over = isShootoutOver(s);
     if (over) { finishGame(); return; }
     if (versus(s.mode)) s.turn = s.turn === "you" ? "cpu" : "you";
-    s.takerIdx = takerIndex(s.turn, s.yourHist.length, s.cpuHist.length);
+    s.takerIdx = s.mode === "online" && !onl.current.host
+      ? takerIndex(s.turn, s.yourHist.length, s.cpuHist.length, 2, 0) // the guest's team wears the second set of numbers on both phones
+      : takerIndex(s.turn, s.yourHist.length, s.cpuHist.length);
     if (s.mode === "local") { beginKick(); return; }
     s.phase = s.turn === "cpu" ? "save" : "aim";
     s.t0 = now;
@@ -562,21 +588,23 @@ export default function App() {
   function passContext() {
     const s = g.current;
     const round = Math.max(s.yourHist.length, s.cpuHist.length) + 1;
-    return t("passScore", { r: t("roundN", { n: round }), a: t("p1"), x: s.you, y: s.cpu, b: t("p2") });
+    return t("passScore", { r: t("roundN", { n: round }), a: p1, x: s.you, y: s.cpu, b: p2 });
   }
 
-  function beginKick() {
+  function beginKick(first = false) {
     const s = g.current;
     s.phase = "wait";
     s.t0 = performance.now();
     setUi("wait");
-    const [shooter, keeper] = s.turn === "you" ? [t("p1"), t("p2")] : [t("p2"), t("p1")];
+    if (first) { s.phase = "aim"; setUi("aim"); return; } // Player 1 already holds the phone
+    const [shooter, keeper] = s.turn === "you" ? [p1, p2] : [p2, p1];
     setPass({
       player: shooter,
       role: "shooter",
       team: (s.turn === "you" ? teamRef.current : s.cpuTeam).name,
       sub: t("passLook", { p: keeper }),
       context: passContext(),
+      handover: false, // the shooter already holds the phone after diving
       go: () => { setPass(null); g.current.phase = "aim"; g.current.t0 = performance.now(); setUi("aim"); },
     });
   }
@@ -601,7 +629,7 @@ export default function App() {
     setPicker(null);
     syncHud();
     setScreen("game");
-    beginKick();
+    beginKick(round === 0);
   }
 
   function changeLocalTeams() {
@@ -745,7 +773,7 @@ export default function App() {
     g.current.turn = first ? "you" : "cpu";
     g.current.phase = first ? "aim" : "save";
     g.current.t0 = performance.now();
-    g.current.takerIdx = first ? 0 : 2;
+    g.current.takerIdx = first ? (host ? 0 : 2) : (host ? 2 : 0);
     particles.current = [];
     setBanner(null);
     setFinish(null);
@@ -763,13 +791,14 @@ export default function App() {
       local.current.power = power;
       s.phase = "wait";
       setUi("wait");
-      const [shooter, keeper] = s.turn === "you" ? [t("p1"), t("p2")] : [t("p2"), t("p1")];
+      const [shooter, keeper] = s.turn === "you" ? [p1, p2] : [p2, p1];
       setPass({
         player: keeper,
         role: "keeper",
         team: (s.turn === "you" ? s.cpuTeam : teamRef.current).name,
         sub: t("passHands", { p: shooter }),
         context: passContext(),
+        handover: true,
         go: () => { setPass(null); g.current.phase = "save"; g.current.t0 = performance.now(); setUi("save"); },
       });
       return;
@@ -916,7 +945,7 @@ export default function App() {
       opp = cup.current.opps[cup.current.round];
     } else {
       const others = TEAMS.filter((x) => x.name !== team.name);
-      opp = others[Math.floor(Math.random() * others.length)];
+      opp = others.find((x) => x.name === oppName) ?? others[Math.floor(Math.random() * others.length)];
     }
     const cpuTeam = awayKit(opp, team);
     const keep = g.current.curve;
@@ -990,7 +1019,7 @@ export default function App() {
   const inResult = ui === "result" || ui === "done";
   const taken = g0.turn === "you" ? hud.yourHist.length : hud.cpuHist.length;
   const kickLabel =
-    versus(mode) ? `${t("roundN", { n: inResult ? taken : taken + 1 })} · ${mode === "local" ? (g0.turn === "you" ? t("p1") : t("p2")) : g0.turn === "you" ? t("yourKick") : t("theirKick")}`
+    versus(mode) ? `${t("roundN", { n: inResult ? taken : taken + 1 })} · ${mode === "local" ? (g0.turn === "you" ? p1 : p2) : g0.turn === "you" ? t("yourKick") : t("theirKick")}`
     : mode === "survival" ? t("shotN", { n: inResult ? taken : taken + 1 })
     : t("shotOf", { n: Math.min(hud.yourHist.length + 1, TOTAL_SHOTS), t: TOTAL_SHOTS });
   const taker = `#${(g0.turn === "you" ? team : g0.cpuTeam).squad[g0.takerIdx].n}`;
@@ -1049,6 +1078,10 @@ export default function App() {
           onDiff={setDiff}
           team={team}
           onTeam={setTeam}
+          oppName={oppName}
+          onOpp={setOppName}
+          names={names}
+          onNames={setNames}
           scores={scores}
           musicOn={musicOn}
           mute={mute}
@@ -1075,8 +1108,8 @@ export default function App() {
           {mode === "worldcup" && <div className="roundbar"><Cup size={24} /> {t("wcRound", { r: roundName(cup.current.round), t: teamName(g0.cpuTeam.name) })}</div>}
           {versus(mode) ? (
             <div className="vs">
-              <div className="vsrow"><span className="who">{mode === "local" ? t("p1") : t("you")}</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
-              <div className="vsrow"><span className="who">{mode === "worldcup" ? teamName(g0.cpuTeam.name) : mode === "online" ? t("friend") : mode === "local" ? t("p2") : t("cpu")}</span><b>{hud.cpu}</b><span className="dots">{dots(hud.cpuHist)}</span></div>
+              <div className="vsrow"><span className="who">{mode === "local" ? p1 : t("you")}</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
+              <div className="vsrow"><span className="who">{mode === "worldcup" ? teamName(g0.cpuTeam.name) : mode === "online" ? t("friend") : mode === "local" ? p2 : t("cpu")}</span><b>{hud.cpu}</b><span className="dots">{dots(hud.cpuHist)}</span></div>
             </div>
           ) : mode === "survival" ? (
             <span className="score">{t("streakLine", { n: hud.you, b: scores.survival[0]?.s ?? 0 })}</span>

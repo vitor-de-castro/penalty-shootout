@@ -31,18 +31,15 @@ function silhouette(into: HTMLCanvasElement, from: HTMLCanvasElement, w: number,
   return q;
 }
 
-/**
- * Draws a player with cel-shaded edges. (bx, by, bw, bh) is a box around the player in the
- * current drawing coordinates. `draw` must draw the player in those same coordinates.
- */
-export function withCel(ctx: CanvasRenderingContext2D, bx: number, by: number, bw: number, bh: number, draw: (c: CanvasRenderingContext2D) => void) {
+/** Renders one player pose with the cel effects into a fresh canvas. `draw` gets the context and where the player's anchor is. */
+function render(bw: number, bh: number, ax: number, ay: number, draw: (c: CanvasRenderingContext2D, ax: number, ay: number) => void) {
   const w = Math.ceil(bw), h = Math.ceil(bh);
   const s = size(bufs.src, w, h);
-  s.setTransform(1, 0, 0, 1, -bx, -by);
-  draw(s);
-  s.setTransform(1, 0, 0, 1, 0, 0);
+  draw(s, ax, ay);
 
-  const o = size(bufs.out, w, h);
+  const out = document.createElement("canvas");
+  out.width = w; out.height = h;
+  const o = out.getContext("2d")!;
   // 1. dark outline: the silhouette drawn a little way around the player
   silhouette(bufs.tint, bufs.src, w, h, `rgba(3,16,9,${OUTLINE_A})`);
   for (let a = 0; a < 8; a++) o.drawImage(bufs.tint, 0, 0, w, h, Math.cos((a / 8) * Math.PI * 2) * OUTLINE_R, Math.sin((a / 8) * Math.PI * 2) * OUTLINE_R, w, h);
@@ -56,5 +53,28 @@ export function withCel(ctx: CanvasRenderingContext2D, bx: number, by: number, b
     t.globalCompositeOperation = "source-over";
     o.drawImage(bufs.tint, 0, 0, w, h, 0, 0, w, h);
   }
-  ctx.drawImage(bufs.out, 0, 0, w, h, bx, by, w, h);
+  return out;
+}
+
+// Finished sprites, newest last. Building one costs a few milliseconds, drawing a cached one almost nothing,
+// so each pose is built once and reused (poses are rounded to a few steps so they repeat).
+const cache = new Map<string, HTMLCanvasElement>();
+const MAX_SPRITES = 70;
+
+/**
+ * Draws a player with cel-shaded edges at (x, y). `key` must describe everything that changes how the
+ * player looks (kit, pose...) except the position. `draw` must draw the player with its anchor at (ax, ay).
+ */
+export function drawCel(
+  ctx: CanvasRenderingContext2D, key: string, x: number, y: number, bw: number, bh: number, ax: number, ay: number,
+  draw: (c: CanvasRenderingContext2D, ax: number, ay: number) => void,
+) {
+  let sprite = cache.get(key);
+  if (sprite) { cache.delete(key); cache.set(key, sprite); } // keep recently used ones
+  else {
+    sprite = render(bw, bh, ax, ay, draw);
+    cache.set(key, sprite);
+    if (cache.size > MAX_SPRITES) cache.delete(cache.keys().next().value as string);
+  }
+  ctx.drawImage(sprite, Math.round(x - ax), Math.round(y - ay));
 }

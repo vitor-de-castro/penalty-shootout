@@ -8,6 +8,7 @@ export interface PassInfo {
   team: string;          // that player's team (English id)
   sub: string;           // what the other player should do
   context: string;       // round and score
+  handover: boolean;     // true when the phone really changes hands
   go: () => void;
 }
 
@@ -17,11 +18,13 @@ export function PassScreen({ info }: { info: PassInfo }) {
   return (
     <div className="passscreen" role="dialog" aria-live="polite" aria-label={`${t("passTo")} ${info.player}`}>
       <p className="pass-context">{info.context}</p>
-      <div className="pass-phone" aria-hidden="true">
-        <Icon name="smartphone" size={64} />
-        <span className="pass-arrows"><Icon name="arrow-right" size={34} /></span>
-      </div>
-      <p className="pass-to">{t("passTo")}</p>
+      {info.handover && (
+        <div className="pass-phone" aria-hidden="true">
+          <Icon name="smartphone" size={64} />
+          <span className="pass-arrows"><Icon name="arrow-right" size={34} /></span>
+        </div>
+      )}
+      <p className="pass-to">{info.handover ? t("passTo") : t("yourTurn")}</p>
       <h2 className="pass-player">{info.player}</h2>
       <div className={`pass-role ${info.role}`}>
         <Flag name={info.team} />

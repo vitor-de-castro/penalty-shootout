@@ -19,6 +19,10 @@ interface Props {
   onDiff: (d: DiffId) => void;
   team: Team;
   onTeam: (t: Team) => void;
+  oppName: string;
+  onOpp: (n: string) => void;
+  names: [string, string];
+  onNames: (n: [string, string]) => void;
   scores: Scores;
   musicOn: boolean;
   mute: boolean;
@@ -31,7 +35,7 @@ interface Props {
 }
 
 // The home screen: logo, mode / difficulty / team pickers, records and the kick-off button
-export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, scores, musicOn, mute, canInstall, iosHint, onHelp, onMusic, onKickOff, onInstall }: Props) {
+export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, oppName, onOpp, names, onNames, scores, musicOn, mute, canInstall, iosHint, onHelp, onMusic, onKickOff, onInstall }: Props) {
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
   // close the language list on an outside tap or Escape
@@ -125,6 +129,47 @@ export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, scores, m
           ),
         }))}
       />
+
+      {(mode === "vs" || mode === "survival" || mode === "shots") && (() => {
+        const others = TEAMS.filter((x) => x.name !== team.name);
+        const idx = Math.max(0, others.findIndex((x) => x.name === oppName) + 1); // 0 = random
+        return (
+          <>
+            <h2 className="sec">{t("oppTitle")}</h2>
+            <Carousel
+              label={t("oppTitle")}
+              size="sm"
+              index={idx}
+              onChange={(i) => onOpp(i === 0 ? "" : others[i - 1].name)}
+              slides={[
+                { key: "random", node: <><span className="oppq" aria-hidden="true">?</span><b className="tname">{t("oppRandom")}</b></> },
+                ...others.map((tm) => ({
+                  key: tm.name,
+                  node: <><Flag name={tm.name} /><span className="kitrow"><KitPiece t={tm} part="shirt" /><KitPiece t={tm} part="shorts" /></span><b className="tname">{teamName(tm.name)}</b></>,
+                })),
+              ]}
+            />
+          </>
+        );
+      })()}
+      {mode === "local" && (
+        <>
+          <h2 className="sec">{t("namesTitle")}</h2>
+          <div className="names">
+            {[0, 1].map((i) => (
+              <input
+                key={i}
+                className="nameinput"
+                value={names[i]}
+                maxLength={12}
+                placeholder={t(i === 0 ? "p1" : "p2")}
+                aria-label={t(i === 0 ? "p1" : "p2")}
+                onChange={(e) => onNames(i === 0 ? [e.target.value, names[1]] : [names[0], e.target.value])}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
       {mode === "local" && <p className="record">{t("localInfo")}</p>}
       {mode === "online" && <p className="record">{t("onlineInfo")}</p>}
