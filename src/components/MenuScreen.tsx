@@ -152,17 +152,17 @@ export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, oppName, 
           </>
         );
       })()}
-      {mode === "local" && (
+      {(mode === "local" || mode === "online") && (
         <>
-          <h2 className="sec">{t("namesTitle")}</h2>
+          <h2 className="sec">{t(mode === "online" ? "nameHint" : "namesTitle")}</h2>
           <div className="names">
-            {[0, 1].map((i) => (
+            {(mode === "local" ? [0, 1] : [0]).map((i) => (
               <input
                 key={i}
                 className="nameinput"
                 value={names[i]}
                 maxLength={12}
-                placeholder={t(i === 0 ? "p1" : "p2")}
+                placeholder={mode === "online" ? t("you") : t(i === 0 ? "p1" : "p2")}
                 aria-label={t(i === 0 ? "p1" : "p2")}
                 onChange={(e) => onNames(i === 0 ? [e.target.value, names[1]] : [names[0], e.target.value])}
               />

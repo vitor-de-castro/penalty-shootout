@@ -14,7 +14,7 @@ export function newGame(mode: Mode, cpuTeam: Team): Game {
     mode, phase: "aim", t0: 0, turn: "you",
     hover: { x: 400, y: 150 }, locked: { x: 400, y: 150 }, target: { x: 400, y: 150 },
     dive: DIVES[2], outcome: "goal", power: 0.8, curve: 0, shotCurve: 0, flightMs: 700,
-    you: 0, cpu: 0, yourHist: [], cpuHist: [], cheerT: -1e9, cheerPower: 0, cpuTeam, takerIdx: 0, gk: null, perfect: 0, corners: 0,
+    you: 0, cpu: 0, yourHist: [], cpuHist: [], cheerT: -1e9, cheerPower: 0, cpuTeam, takerIdx: 0, myKit: null, gk: null, perfect: 0, corners: 0,
   };
 }
 

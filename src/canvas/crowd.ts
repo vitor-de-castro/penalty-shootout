@@ -1,4 +1,4 @@
-import { W } from "../game/constants";
+import { TOP, W } from "../game/constants";
 import type { Team } from "../game/types";
 
 /* ---------- crowd ---------- */
@@ -11,10 +11,10 @@ export const FANS: Fan[] = (() => {
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const fans: Fan[] = [];
-  for (let row = 0; row < 3; row++) {
+  for (let row = 0; row < 4; row++) {
     for (let x = (row % 2) * 7; x < W + 10; x += 15) {
       fans.push({
-        x: x + rnd() * 4, y: 12 + row * 17, c: rnd(),
+        x: x + rnd() * 4, y: -5 + row * 17, c: rnd(),
         k: Math.floor(rnd() * PALETTE.length), s: Math.floor(rnd() * SKINS.length),
         ph: rnd() * 6.28, arm: rnd() < 0.6,
       });
@@ -25,7 +25,7 @@ export const FANS: Fan[] = (() => {
 
 export function drawCrowd(ctx: CanvasRenderingContext2D, now: number, level: number, mine: Team, other: Team) {
   ctx.fillStyle = "#08200f";
-  ctx.fillRect(0, 0, W, 62);
+  ctx.fillRect(0, -TOP, W, 62 + TOP);
   for (const f of FANS) {
     const bob = Math.sin(now / 260 + f.ph) * 1.2 + level * Math.abs(Math.sin(now / 110 + f.ph)) * 7;
     const y = f.y - bob;

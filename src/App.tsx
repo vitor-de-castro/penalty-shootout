@@ -17,7 +17,7 @@ import { Lobby } from "./components/Lobby";
 import { MenuScreen } from "./components/MenuScreen";
 import { TeamPicker } from "./components/TeamPicker";
 import { CPU_AIMS, DIFFS, DIVES, KEEPERS, MODES, ROUND_COUNT, TIP_COUNT } from "./game/config";
-import { GOAL, H, KICK_MS, RESULT_MS, RUNUP_MS, SAVE_MS, SPOT, TOTAL_SHOTS, W } from "./game/constants";
+import { CH, GOAL, H, KICK_MS, RESULT_MS, RUNUP_MS, SAVE_MS, SPOT, TOP, TOTAL_SHOTS, W } from "./game/constants";
 import { diveProgress, keeperPose, nearestDive, newGame, powerAt, versus } from "./game/engine";
 import { buzz } from "./game/haptics";
 import { live } from "./game/live";
@@ -53,6 +53,7 @@ export default function App() {
   const [names, setNames] = useState<[string, string]>(() => [load("ps-p1") ?? "", load("ps-p2") ?? ""]);
   const [oppName, setOppName] = useState<string>(() => load("ps-opp") ?? "");
   const p1 = names[0].trim() || t("p1"), p2 = names[1].trim() || t("p2");
+  const [friendName, setFriendName] = useState("");
   const [diff, setDiff] = useState<DiffId>(() => { const d = load("ps-diff"); return d === "easy" || d === "hard" ? d : "normal"; });
   const [help, setHelp] = useState<"menu" | "start" | null>(null);
   const [lobby, setLobby] = useState<null | { phase: "menu" | "hosting" | "joining" | "error"; code?: string; msg?: string }>(null);
@@ -138,7 +139,7 @@ export default function App() {
     const resize = () => {
       viewW.current = window.innerWidth < 640 ? 560 : W;
       canvas.width = viewW.current;
-      canvas.height = H;
+      canvas.height = CH;
     };
     resize();
     window.addEventListener("resize", resize);
@@ -168,7 +169,7 @@ export default function App() {
 
     const draw = (now: number) => {
       const s = g.current;
-      const mine = teamRef.current;
+      const mine = s.myKit ?? teamRef.current;
       const other = s.cpuTeam;
       const kicker = s.turn === "you" ? mine : other;
       let kit = kicker;
@@ -196,13 +197,13 @@ export default function App() {
       const dt = Math.min(0.05, (now - lastNow.current) / 1000);
       lastNow.current = now;
 
-      ctx.clearRect(0, 0, W, H);
+      ctx.clearRect(0, 0, W, CH);
       ctx.save();
       const hitIt = s.outcome === "goal" || s.outcome === "post" || s.outcome === "bar";
       const sh = s.phase === "result" && hitIt && el < 280 ? (1 - el / 280) * 4 : 0;
-      ctx.translate(-(W - viewW.current) / 2 + (Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
+      ctx.translate(-(W - viewW.current) / 2 + (Math.random() - 0.5) * sh * 2, TOP + (Math.random() - 0.5) * sh * 2);
       const level = s.cheerPower * clamp(1 - (now - s.cheerT) / 2600);
-      drawPitch(ctx, now, level, mine, other);
+      drawPitch(ctx, now, level, mine, other, viewW.current);
       drawNet(ctx);
 
       // keeper
@@ -345,15 +346,12 @@ export default function App() {
       ctx.restore();
 
       // soft vignette
-      const vw = viewW.current;
-      const vg = ctx.createRadialGradient(vw / 2, H * 0.5, H * 0.35, vw / 2, H * 0.5, Math.max(vw, H) * 0.75);
-      vg.addColorStop(0, "rgba(0,0,0,0)");
-      vg.addColorStop(1, "rgba(0,0,0,0.35)");
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, vw, H);
+      ctx.save();
+      ctx.translate(0, TOP);
 
       if (s.phase === "power") drawMeter(ctx, viewW.current / 2, powerAt(now, s.t0));
       if (s.phase === "save") drawCountdown(ctx, viewW.current / 2, clamp(1 - el / SAVE_MS));
+      ctx.restore();
     };
 
     const frame = (now: number) => {
@@ -447,8 +445,8 @@ export default function App() {
     const mineId = teamRef.current.name;
     const theirId = s.cpuTeam.name;
     const lastMiss = s.yourHist.reduce((acc, o, i) => (o !== "goal" ? i : acc), -1);
-    const youLabel = s.mode === "local" ? p1 : t("you");
-    const themLabel = s.mode === "local" ? p2 : s.mode === "online" ? t("friend") : t("cpu");
+    const youLabel = s.mode === "local" ? p1 : s.mode === "online" ? names[0].trim() || t("you") : t("you");
+    const themLabel = s.mode === "local" ? p2 : s.mode === "online" ? friendName || t("friend") : teamName(s.cpuTeam.name);
     const base = {
       win: false, versus: true, recap: true, myTeam: mineId, theirTeam: theirId, youLabel, themLabel,
       you: s.you, cpu: s.cpu, yourHist: [...s.yourHist], cpuHist: [...s.cpuHist],
@@ -654,7 +652,7 @@ export default function App() {
 
   function onlineMsg(m: Msg) {
     const s = g.current;
-    if (m.t === "hello") { onl.current.friend = m.team; onl.current.round = 0; startOnline(m.team); return; }
+    if (m.t === "hello") { setFriendName((m.name ?? "").trim().slice(0, 12)); onl.current.friend = m.team; onl.current.round = 0; startOnline(m.team); return; }
     if (m.t === "team") { onl.current.friend = m.team; return; }
     if (m.t === "rematch") {
       onl.current.them = true;
@@ -711,7 +709,7 @@ export default function App() {
     s.phase = "done";
     setUi("done");
     setBanner(null);
-    setFinish({ kind: "left", win: false, versus: true, recap: false, myTeam: teamRef.current.name, theirTeam: s.cpuTeam.name, youLabel: t("you"), themLabel: t("friend"), you: s.you, cpu: s.cpu, yourHist: [...s.yourHist], cpuHist: [...s.cpuHist], lastMissIdx: -1, stats: [], newBest: false, title: t("friendLeft"), sub: t("connClosed"), shareText: "" });
+    setFinish({ kind: "left", win: false, versus: true, recap: false, myTeam: teamRef.current.name, theirTeam: s.cpuTeam.name, youLabel: names[0].trim() || t("you"), themLabel: friendName || t("friend"), you: s.you, cpu: s.cpu, yourHist: [...s.yourHist], cpuHist: [...s.cpuHist], lastMissIdx: -1, stats: [], newBest: false, title: t("friendLeft"), sub: t("connClosed"), shareText: "" });
   }
 
   function closeRoom(tell = true) {
@@ -721,7 +719,7 @@ export default function App() {
   }
 
   const handlers = () => ({
-    onOpen: () => { room.current?.send({ t: "hello", team: teamRef.current.name }); },
+    onOpen: () => { room.current?.send({ t: "hello", team: teamRef.current.name, name: names[0].trim().slice(0, 12) }); },
     onMsg: (m: Msg) => api.current.net(m),
     onClose: () => api.current.netClosed(),
     onError: (why: string) => setLobby({ phase: "error", msg: why }),
@@ -768,7 +766,12 @@ export default function App() {
     setRematch("none");
     const first = host === (round % 2 === 0); // the kicker who starts swaps with every rematch
     const keep = g.current.curve;
-    g.current = newGame("online", awayKit(opp, teamRef.current));
+    // both phones show the same kits: the host wears its home kit, the guest changes if the colours clash
+    const hostTeam = host ? teamRef.current : opp;
+    const guestTeam = host ? opp : teamRef.current;
+    const guestKit = awayKit(guestTeam, hostTeam);
+    g.current = newGame("online", host ? guestKit : hostTeam);
+    g.current.myKit = host ? null : guestKit;
     g.current.curve = keep;
     g.current.turn = first ? "you" : "cpu";
     g.current.phase = first ? "aim" : "save";
@@ -890,7 +893,7 @@ export default function App() {
     // on touch screens the reticle sits above the finger so it stays visible
     const lift = lifted && e.pointerType === "touch" ? 60 * scale : 0;
     const x = (e.clientX - rect.left) * scale + (W - viewW.current) / 2;
-    const y = (e.clientY - rect.top) * scale - lift;
+    const y = (e.clientY - rect.top) * scale - lift - TOP;
     return {
       x: clamp(x, GOAL.x - 50, GOAL.x + GOAL.w + 50),
       y: clamp(y, GOAL.y - 40, GOAL.y + GOAL.h - 8),
@@ -1108,8 +1111,8 @@ export default function App() {
           {mode === "worldcup" && <div className="roundbar"><Cup size={24} /> {t("wcRound", { r: roundName(cup.current.round), t: teamName(g0.cpuTeam.name) })}</div>}
           {versus(mode) ? (
             <div className="vs">
-              <div className="vsrow"><span className="who">{mode === "local" ? p1 : t("you")}</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
-              <div className="vsrow"><span className="who">{mode === "worldcup" ? teamName(g0.cpuTeam.name) : mode === "online" ? t("friend") : mode === "local" ? p2 : t("cpu")}</span><b>{hud.cpu}</b><span className="dots">{dots(hud.cpuHist)}</span></div>
+              <div className="vsrow"><span className="who">{mode === "local" ? p1 : mode === "online" ? names[0].trim() || t("you") : t("you")}</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
+              <div className="vsrow"><span className="who">{mode === "online" ? friendName || t("friend") : mode === "local" ? p2 : teamName(g0.cpuTeam.name)}</span><b>{hud.cpu}</b><span className="dots">{dots(hud.cpuHist)}</span></div>
             </div>
           ) : mode === "survival" ? (
             <span className="score">{t("streakLine", { n: hud.you, b: scores.survival[0]?.s ?? 0 })}</span>
@@ -1165,7 +1168,7 @@ export default function App() {
         {vibMsg && <p className="vibmsg" role="status">{vibMsg}</p>}
         <p className="hint">{!finish ? `${kickLabel} (${taker})${hint ? `: ${hint}` : ""}` : ""}</p>
 
-        {keeperLabel && versus(mode) && <p className="keepertype"><Icon name="shield" size={14} /> {t("keeperIs", { s: keeperLabel })}</p>}
+        {versus(mode) && <p className="keepertype">{keeperLabel && <><Icon name="shield" size={14} /> {t("keeperIs", { s: keeperLabel })}</>}</p>}
         <p className="tipline"><Icon name="zap" size={14} /> {tipText(hud.yourHist.length % TIP_COUNT)}</p>
       </div>
     </main>

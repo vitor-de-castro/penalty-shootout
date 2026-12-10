@@ -16,10 +16,10 @@ describe("versus()", () => {
 
 describe("power meter", () => {
   it("starts at zero, peaks at one and comes back down", () => {
-    // default period is 880 ms for 0 -> 1
+    // default period is 780 ms for 0 -> 1
     expect(powerAt(1000, 1000)).toBeCloseTo(0);
-    expect(powerAt(1000 + 880, 1000)).toBeCloseTo(1);
-    expect(powerAt(1000 + 880 * 2, 1000)).toBeCloseTo(0);
+    expect(powerAt(1000 + 780, 1000)).toBeCloseTo(1);
+    expect(powerAt(1000 + 780 * 2, 1000)).toBeCloseTo(0);
   });
   it("always stays between zero and one", () => {
     for (let ms = 0; ms < 10000; ms += 137) {

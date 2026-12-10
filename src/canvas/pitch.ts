@@ -1,21 +1,54 @@
-import { GOAL, H, SPOT, W } from "../game/constants";
+import { BOT, GOAL, H, SPOT, TOP, W } from "../game/constants";
 import { live } from "../game/live";
 import type { Team } from "../game/types";
 import { drawCrowd } from "./crowd";
 
 /* ---------- drawing helpers ---------- */
 
-export function drawPitch(ctx: CanvasRenderingContext2D, now: number, level: number, mine: Team, other: Team) {
-  ctx.fillStyle = "#0c3a20";
-  ctx.fillRect(0, 0, W, 240);
-  drawCrowd(ctx, now, level, mine, other);
+let staticLayer: HTMLCanvasElement | null = null;
+let crowdLayer: HTMLCanvasElement | null = null;
+let crowdKey = "";
+const CROWD_H = 64 + TOP;
+
+/**
+ * The stadium never changes, so everything except the fans is painted once. The fans wave, so their strip is
+ * repainted about 20 times a second (it looks the same, costs a third), then both are copied, visible part only.
+ */
+export function drawPitch(ctx: CanvasRenderingContext2D, now: number, level: number, mine: Team, other: Team, viewW = W) {
+  if (!staticLayer) {
+    staticLayer = document.createElement("canvas");
+    staticLayer.width = W; staticLayer.height = H + TOP + BOT;
+    const c = staticLayer.getContext("2d")!;
+    c.translate(0, TOP);
+    paintStatic(c);
+    crowdLayer = document.createElement("canvas");
+    crowdLayer.width = W; crowdLayer.height = CROWD_H;
+  }
+  const key = `${Math.floor(now / 50)}|${Math.round(level * 20)}|${mine.name}|${other.name}`;
+  if (key !== crowdKey) {
+    crowdKey = key;
+    const c = crowdLayer!.getContext("2d")!;
+    c.clearRect(0, 0, W, CROWD_H);
+    c.save();
+    c.translate(0, TOP);
+    c.fillStyle = "#0c3a20";
+    c.fillRect(0, -TOP, W, 240 + TOP);
+    drawCrowd(c, now, level, mine, other);
+    c.restore();
+  }
+  const sx = Math.max(0, Math.floor((W - viewW) / 2) - 12), sw = Math.min(W - sx, viewW + 24);
+  ctx.drawImage(crowdLayer!, sx, 0, sw, CROWD_H, sx, -TOP, sw, CROWD_H);
+  ctx.drawImage(staticLayer, sx, 0, sw, H + TOP + BOT, sx, -TOP, sw, H + TOP + BOT);
+}
+
+function paintStatic(ctx: CanvasRenderingContext2D) {
   // floodlight glow
   for (const gx of [70, W - 70]) {
     const glow = ctx.createRadialGradient(gx, 0, 10, gx, 0, 260);
     glow.addColorStop(0, "rgba(255,255,230,0.22)");
     glow.addColorStop(1, "rgba(255,255,230,0)");
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, 240);
+    ctx.fillRect(0, -TOP, W, 240 + TOP);
   }
   // advertising boards
   ctx.fillStyle = "#1e293b";
@@ -34,7 +67,7 @@ export function drawPitch(ctx: CanvasRenderingContext2D, now: number, level: num
   grass.addColorStop(0, "#15803d");
   grass.addColorStop(1, "#166534");
   ctx.fillStyle = grass;
-  ctx.fillRect(0, 240, W, H - 240);
+  ctx.fillRect(0, 240, W, H - 240 + BOT);
   const bands = 8;
   for (let k = 0; k < bands; k += 2) {
     const y0 = 240 + (H - 240) * Math.pow(k / bands, 1.5);
@@ -50,6 +83,12 @@ export function drawPitch(ctx: CanvasRenderingContext2D, now: number, level: num
   ctx.beginPath(); ctx.moveTo(120, 240); ctx.lineTo(70, 475); ctx.moveTo(680, 240); ctx.lineTo(730, 475); ctx.stroke();
   ctx.fillStyle = "#fff";
   ctx.beginPath(); ctx.ellipse(SPOT.x, SPOT.y + 12, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+  // soft darkening towards the edges (baked in once; it sits under the players, which is hardly noticeable)
+  const vg = ctx.createRadialGradient(W / 2, H * 0.5 + 10, 190, W / 2, H * 0.5 + 10, 480);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(0,0,0,0.35)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, -TOP, W, H + TOP + BOT);
 }
 
 // Where the ball last hit the net, so the net can ripple outwards from that spot
@@ -64,7 +103,7 @@ export function netPush(px: number, py: number): [number, number] {
 }
 
 // Goal net with depth: a smaller back panel, side and roof nets
-export function drawNet(ctx: CanvasRenderingContext2D) {
+function paintNet(ctx: CanvasRenderingContext2D) {
   const { x, y, w, h } = GOAL;
   const inset = 26, rise = 14;
   const bx = x + inset, by = y + rise, bw = w - inset * 2, bh = h - rise;
@@ -98,6 +137,23 @@ export function drawNet(ctx: CanvasRenderingContext2D) {
   }
   ctx.strokeStyle = "rgba(255,255,255,0.35)";
   ctx.strokeRect(bx, by, bw, bh);
+}
+
+let netLayer: HTMLCanvasElement | null = null;
+const NET_PAD = 4;
+
+/** While the net is still, a picture of it is reused; only a rippling net is redrawn line by line. */
+export function drawNet(ctx: CanvasRenderingContext2D) {
+  const rippling = live.netRipple && performance.now() - live.netRipple.t0 <= 1600;
+  if (rippling) return paintNet(ctx);
+  if (!netLayer) {
+    netLayer = document.createElement("canvas");
+    netLayer.width = GOAL.w + NET_PAD * 2; netLayer.height = GOAL.h + NET_PAD * 2;
+    const c = netLayer.getContext("2d")!;
+    c.translate(NET_PAD - GOAL.x, NET_PAD - GOAL.y);
+    paintNet(c);
+  }
+  ctx.drawImage(netLayer, GOAL.x - NET_PAD, GOAL.y - NET_PAD);
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D) {

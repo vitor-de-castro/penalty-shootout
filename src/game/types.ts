@@ -60,6 +60,7 @@ export interface Game {
   cheerPower: number;
   cpuTeam: Team;
   takerIdx: number; // which of PLAYERS is taking the current kick
+  myKit: Team | null; // online only: the kit this phone shows for its own team (the guest may wear the away kit)
   gk: { mine: string; theirs: string } | null; // goalkeeper shirt colours for this match, chosen when it is first drawn
   perfect: number;  // your shots stopped right in the green zone
   corners: number;  // your goals in the top corners

@@ -2,7 +2,7 @@
 // connection. PeerJS's free public service only introduces the two players to each other,
 // then every move travels directly between them. The library is loaded only when needed.
 export type Msg =
-  | { t: "hello"; team: string }
+  | { t: "hello"; team: string; name?: string }
   | { t: "dive"; k: number; i: number }
   | { t: "shot"; k: number; tx: number; ty: number; power: number; curve: number; flight: number; outcome: string; i: number }
   | { t: "rematch" }

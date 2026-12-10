@@ -4,8 +4,8 @@ import type { DiffId, Dive, Mode, Point } from "./types";
 
 export const DIFFS: Record<DiffId, { read: number; reach: number; period: number; cpuMin: number; cpuRange: number }> = {
   easy: { read: 0.08, reach: 0.88, period: 1100, cpuMin: 0.4, cpuRange: 0.55 },
-  normal: { read: 0.2, reach: 1, period: 880, cpuMin: 0.55, cpuRange: 0.4 },
-  hard: { read: 0.38, reach: 1.12, period: 700, cpuMin: 0.68, cpuRange: 0.22 },
+  normal: { read: 0.2, reach: 1, period: 780, cpuMin: 0.55, cpuRange: 0.4 },
+  hard: { read: 0.38, reach: 1.12, period: 600, cpuMin: 0.68, cpuRange: 0.22 },
 };
 
 // Round names are translated: see roundName() in i18n
