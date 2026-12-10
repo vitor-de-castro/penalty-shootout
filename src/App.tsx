@@ -445,7 +445,7 @@ export default function App() {
     const mineId = teamRef.current.name;
     const theirId = s.cpuTeam.name;
     const lastMiss = s.yourHist.reduce((acc, o, i) => (o !== "goal" ? i : acc), -1);
-    const youLabel = s.mode === "local" ? p1 : s.mode === "online" ? names[0].trim() || t("you") : t("you");
+    const youLabel = s.mode === "local" ? p1 : s.mode === "online" ? names[0].trim() || t("you") : teamName(teamRef.current.name);
     const themLabel = s.mode === "local" ? p2 : s.mode === "online" ? friendName || t("friend") : teamName(s.cpuTeam.name);
     const base = {
       win: false, versus: true, recap: true, myTeam: mineId, theirTeam: theirId, youLabel, themLabel,
@@ -1111,7 +1111,7 @@ export default function App() {
           {mode === "worldcup" && <div className="roundbar"><Cup size={24} /> {t("wcRound", { r: roundName(cup.current.round), t: teamName(g0.cpuTeam.name) })}</div>}
           {versus(mode) ? (
             <div className="vs">
-              <div className="vsrow"><span className="who">{mode === "local" ? p1 : mode === "online" ? names[0].trim() || t("you") : t("you")}</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
+              <div className="vsrow"><span className="who">{mode === "local" ? p1 : mode === "online" ? names[0].trim() || t("you") : teamName(team.name)}</span><b>{hud.you}</b><span className="dots">{dots(hud.yourHist)}</span></div>
               <div className="vsrow"><span className="who">{mode === "online" ? friendName || t("friend") : mode === "local" ? p2 : teamName(g0.cpuTeam.name)}</span><b>{hud.cpu}</b><span className="dots">{dots(hud.cpuHist)}</span></div>
             </div>
           ) : mode === "survival" ? (

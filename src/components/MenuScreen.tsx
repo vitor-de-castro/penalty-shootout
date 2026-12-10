@@ -142,10 +142,10 @@ export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, oppName, 
               index={idx}
               onChange={(i) => onOpp(i === 0 ? "" : others[i - 1].name)}
               slides={[
-                { key: "random", node: <><span className="oppq" aria-hidden="true">?</span><b className="tname">{t("oppRandom")}</b></> },
+                { key: "random", node: <><span className="stars" /><svg className="randq" viewBox="0 0 92 69" aria-hidden="true"><rect x="1.5" y="1.5" width="89" height="66" rx="6" /><text x="46" y="36" textAnchor="middle" dominantBaseline="central">?</text></svg><span className="kitrow randkit" aria-hidden="true" /><b className="tname">{t("oppRandom")}</b></> },
                 ...others.map((tm) => ({
                   key: tm.name,
-                  node: <><Flag name={tm.name} /><span className="kitrow"><KitPiece t={tm} part="shirt" /><KitPiece t={tm} part="shorts" /></span><b className="tname">{teamName(tm.name)}</b></>,
+                  node: <><span className="stars" aria-label={t("cupTitlesAria", { n: WC_TITLES[tm.name] ?? 0 })}>{Array.from({ length: WC_TITLES[tm.name] ?? 0 }, (_, i) => <Star key={i} />)}</span><Flag name={tm.name} /><span className="kitrow"><KitPiece t={tm} part="shirt" /><KitPiece t={tm} part="shorts" /></span><b className="tname">{teamName(tm.name)}</b></>,
                 })),
               ]}
             />
