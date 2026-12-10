@@ -5,10 +5,12 @@ import { music } from "./audio/music";
 import { ac, applyAmbient, hasAmbient, roar, sfx } from "./audio/sound";
 import { drawBall } from "./canvas/ball";
 import { drawCountdown, drawMeter, drawReticle } from "./canvas/hud";
-import { drawKeeper, drawTaker } from "./canvas/people";
+import { withCel } from "./canvas/cel";
+import { NO_MOOD, drawKeeper, drawTaker, type Mood } from "./canvas/people";
 import { drawFrame, drawNet, drawPitch } from "./canvas/pitch";
 import { Cup } from "./components/Cup";
 import { FinishScreen } from "./components/FinishScreen";
+import { PassScreen, type PassInfo } from "./components/PassScreen";
 import { HowTo } from "./components/HowTo";
 import { Icon } from "./components/Icon";
 import { Lobby } from "./components/Lobby";
@@ -22,7 +24,7 @@ import { live } from "./game/live";
 import { clamp, lerp, shuffle } from "./game/math";
 import { isShootoutOver, takerIndex } from "./game/rules";
 import { load, loadScores, store } from "./game/storage";
-import { GK_IDX, TEAMS, awayKit, colourDist, keeperKit } from "./game/teams";
+import { GK_IDX, TEAMS, awayKit, numberOn, pickKeeperKit } from "./game/teams";
 import { roundName, t, teamName, tipText, useLang, type Key } from "./i18n";
 import type { Banner, DiffId, Dive, Finish, Game, Hud, InstallEvent, Mode, Outcome, Particle, Phase, Point, Scores, Team } from "./game/types";
 import { cleanCode, hostRoom, joinRoom, newCode, type Msg, type Room } from "./online";
@@ -55,7 +57,7 @@ export default function App() {
   const room = useRef<Room | null>(null);
   const onl = useRef<{ host: boolean; remoteDive: { k: number; i: number } | null; pending: number | null; friend: string; round: number; me: boolean; them: boolean }>({ host: false, remoteDive: null, pending: null, friend: "Friend", round: 0, me: false, them: false });
   const [picker, setPicker] = useState<null | { title: string; current?: string; onPick: (tm: Team) => void }>(null);
-  const [pass, setPass] = useState<null | { title: string; sub: string; btn: string; go: () => void }>(null);
+  const [pass, setPass] = useState<null | PassInfo>(null);
   const local = useRef<{ opp: Team | null; round: number; power: number }>({ opp: null, round: 0, power: 0.78 });
   const [rematch, setRematch] = useState<"none" | "me" | "them">("none");
   const [keeperLabel, setKeeperLabel] = useState("");
@@ -64,6 +66,8 @@ export default function App() {
   const [musicOn, setMusicOn] = useState(() => load("ps-music") !== "0");
   const [installEvt, setInstallEvt] = useState<InstallEvent | null>(null);
   const cup = useRef<{ round: number; opps: Team[] }>({ round: 0, opps: [] });
+  const doneAt = useRef(0); // when the match ended, so the shooter's pose can ease from "miss" to "slumped"
+  const lastGk = useRef<string[]>([]); // goalkeeper colours of the previous match, so the next one differs
   const trail = useRef<{ x: number; y: number; r: number }[]>([]);
 
   const g = useRef<Game>(newGame(mode, TEAMS[1]));
@@ -161,13 +165,18 @@ export default function App() {
       const mine = teamRef.current;
       const other = s.cpuTeam;
       const kicker = s.turn === "you" ? mine : other;
-      const defender = s.turn === "you" ? other : mine;
       let kit = kicker;
-      if (s.takerIdx === GK_IDX) {
-        const gk = keeperKit(kicker, defender);
-        kit = { ...kicker, shirt: gk, stripe: undefined, check: undefined, shorts: "#1f2937", socks: "#e5e7eb", num: colourDist(gk, "#111827") < 140 ? "#f8fafc" : "#111827" };
+      // goalkeeper kits: new colours every match and round, never the same as the shooter's kit
+      if (!s.gk) {
+        const m = pickKeeperKit(mine, other, lastGk.current);
+        s.gk = { mine: m, theirs: pickKeeperKit(other, mine, [...lastGk.current, m]) };
+        lastGk.current = [s.gk.mine, s.gk.theirs];
       }
-      const keeperColor = keeperKit(defender, kit);
+      if (s.takerIdx === GK_IDX) {
+        const gk = s.turn === "you" ? s.gk.mine : s.gk.theirs;
+        kit = { ...kicker, shirt: gk, stripe: undefined, check: undefined, shorts: "#1f2937", socks: "#e5e7eb", num: numberOn(gk) };
+      }
+      const keeperColor = s.turn === "you" ? s.gk.theirs : s.gk.mine;
       const el = now - s.t0;
       const dt = Math.min(0.05, (now - lastNow.current) / 1000);
       lastNow.current = now;
@@ -188,11 +197,26 @@ export default function App() {
       else if (s.phase === "done") pose = keeperPose(s.dive, 1);
       else { pose.x = 400 + Math.sin(now / 220) * 8; pose.y = 195 + Math.sin(now / 300) * 2; }
       const keeperLook = (s.turn === "you" ? other : mine).squad[GK_IDX];
-      drawKeeper(ctx, pose.x, pose.y, pose.rot, pose.raise, pose.kind, now, keeperColor, keeperLook.skin, keeperLook.hair);
+      withCel(ctx, pose.x - 115, pose.y - 125, 230, 220, (c) => drawKeeper(c, pose.x, pose.y, pose.rot, pose.raise, pose.kind, now, keeperColor, keeperLook.skin, keeperLook.hair, numberOn(keeperColor)));
       drawFrame(ctx);
 
       // taker
-      const scored = s.outcome === "goal" && (s.phase === "result" || s.phase === "done");
+      let scored = s.outcome === "goal" && (s.phase === "result" || s.phase === "done");
+      // how the shooter feels: hands on head after a miss, slumped shoulders if his side lost the match
+      let mood: Mood = NO_MOOD;
+      if (s.phase === "done") {
+        if (!doneAt.current) doneAt.current = now;
+        // survival ends on a miss and practice below 3 goals counts as a poor round; versus modes compare the score
+        const lost = s.mode === "survival" ? true : s.mode === "shots" ? s.you < 3 : s.turn === "you" ? s.you < s.cpu : s.cpu < s.you;
+        if (lost) {
+          scored = false;
+          const ramp = clamp((now - doneAt.current) / 600);
+          mood = { hands: s.outcome === "goal" ? 0 : 1 - clamp((now - doneAt.current) / 350), slump: ramp };
+        }
+      } else {
+        doneAt.current = 0;
+        if (s.phase === "result" && s.outcome !== "goal") mood = { hands: clamp(el / 260), slump: 0 };
+      }
       let tx = 300, ty = 492, swing = 0, kick: number | null = null, celebrate = 0;
       if (s.phase === "runup") {
         const p = clamp(el / RUNUP_MS);
@@ -252,7 +276,11 @@ export default function App() {
       if (preKick) drawBall(ctx, bx, by, br, spin);
       const player = kicker.squad[s.takerIdx];
       const moving = s.phase === "runup" && kick === null;
-      drawTaker(ctx, tx, ty, player.h, swing, s.phase === "aim" || s.phase === "power" || s.phase === "save" || s.phase === "wait" ? null : kick, kit, celebrate, player, moving);
+      const sc = player.h;
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath(); ctx.ellipse(tx, ty + 2 * sc, 26 * sc, 6 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      const kickArg = s.phase === "aim" || s.phase === "power" || s.phase === "save" || s.phase === "wait" ? null : kick;
+      withCel(ctx, tx - 75 * sc, ty - 165 * sc, 150 * sc, 190 * sc, (c) => drawTaker(c, tx, ty, sc, swing, kickArg, kit, celebrate, player, moving, 0, mood, false));
       if (!preKick) drawBall(ctx, bx, by, br, spin, shadow);
 
       if (s.phase === "aim") drawReticle(ctx, s.hover.x, s.hover.y, "#fde047");
@@ -367,6 +395,7 @@ export default function App() {
     if (good) roar(mine && o === "goal" ? 1 : 0.55); else sfx.sad();
     if (good) { s.cheerT = now; s.cheerPower = mine && o === "goal" ? 1 : 0.5; }
     if (mine && o === "goal") { spawnConfetti(); sfx.jingle(); }
+    if (!mine && o === "saved") sfx.saveJingle();
 
     const text = t(`${mine ? "b" : "k"}.${o}` as Key);
     setBanner({ text, tone: o === "post" || o === "bar" ? "neutral" : good ? "good" : "bad" });
@@ -529,6 +558,13 @@ export default function App() {
   const kickNo = () => g.current.yourHist.length + g.current.cpuHist.length;
 
   // ----- pass the phone (two players, one device) -----
+  // "Round 3 · Player 1 2-1 Player 2"
+  function passContext() {
+    const s = g.current;
+    const round = Math.max(s.yourHist.length, s.cpuHist.length) + 1;
+    return t("passScore", { r: t("roundN", { n: round }), a: t("p1"), x: s.you, y: s.cpu, b: t("p2") });
+  }
+
   function beginKick() {
     const s = g.current;
     s.phase = "wait";
@@ -536,9 +572,11 @@ export default function App() {
     setUi("wait");
     const [shooter, keeper] = s.turn === "you" ? [t("p1"), t("p2")] : [t("p2"), t("p1")];
     setPass({
-      title: t("passShootTitle", { p: shooter }),
-      sub: t("passShootSub", { k: keeper }),
-      btn: t("ready"),
+      player: shooter,
+      role: "shooter",
+      team: (s.turn === "you" ? teamRef.current : s.cpuTeam).name,
+      sub: t("passLook", { p: keeper }),
+      context: passContext(),
       go: () => { setPass(null); g.current.phase = "aim"; g.current.t0 = performance.now(); setUi("aim"); },
     });
   }
@@ -727,9 +765,11 @@ export default function App() {
       setUi("wait");
       const [shooter, keeper] = s.turn === "you" ? [t("p1"), t("p2")] : [t("p2"), t("p1")];
       setPass({
-        title: t("passKeeperTitle", { k: keeper }),
-        sub: t("passKeeperSub", { k: keeper, p: shooter }),
-        btn: t("ready"),
+        player: keeper,
+        role: "keeper",
+        team: (s.turn === "you" ? s.cpuTeam : teamRef.current).name,
+        sub: t("passHands", { p: shooter }),
+        context: passContext(),
         go: () => { setPass(null); g.current.phase = "save"; g.current.t0 = performance.now(); setUi("save"); },
       });
       return;
@@ -1057,13 +1097,6 @@ export default function App() {
             onPointerCancel={() => { aiming.current = false; }}
             aria-label={t("pitchAria")}
           />
-          {pass && (
-            <div className="pass" role="dialog" aria-live="polite">
-              <h2>{pass.title}</h2>
-              <p>{pass.sub}</p>
-              <button className="restart big" onClick={pass.go}>{pass.btn}</button>
-            </div>
-          )}
           {tip && !finish && (
             <div className="tip" aria-hidden="true">
               <span className="ring" />
@@ -1072,6 +1105,8 @@ export default function App() {
           )}
           {banner && <div className={`banner ${banner.tone}`}>{banner.text}</div>}
         </div>
+
+        {pass && <PassScreen info={pass} />}
 
         {finish && (
           <FinishScreen

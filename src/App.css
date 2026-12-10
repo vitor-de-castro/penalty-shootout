@@ -194,7 +194,7 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .logo text { font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-size: 100px; font-style: italic; stroke: #0b2e1a; stroke-width: 9px; paint-order: stroke fill; stroke-linejoin: round; }
 .logo .t1 { fill: #f8fafc; }
 .logo .t2 { fill: url(#logoGold); }
-.helpbtn { position: absolute; top: 10px; left: 10px; z-index: 2; display: inline-flex; gap: 7px; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: #fff; font-size: .8rem; cursor: pointer; }
+.helpbtn { display: inline-flex; gap: 7px; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: #fff; font-size: .8rem; cursor: pointer; }
 
 .flag { width: 60px; height: 45px; object-fit: cover; }
 .track.sm .slide { min-height: 200px; gap: 8px; }
@@ -292,9 +292,6 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .teamopt.on { border-color: #facc15; background: rgba(250,204,21,.15); }
 .teamopt .flag { width: 42px; height: auto; }
 
-.pass { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; background: #0b2e1a; border-radius: inherit; }
-.pass h2 { margin: 0; font-family: "Anton", Impact, system-ui, sans-serif; font-weight: 400; font-size: clamp(1.6rem, 7vw, 2.2rem); letter-spacing: .06em; text-transform: uppercase; color: #fde047; }
-.pass p { margin: 0; opacity: .85; }
 .myteam { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 300px; padding: 8px 12px; border-radius: 12px; border: 2px solid #3b7a57; background: rgba(0,0,0,.25); color: #f1f5f1; font-size: .95rem; cursor: pointer; }
 .myteam .flag { width: 34px; height: auto; }
 .myteam em { font-style: normal; font-size: .8rem; color: #fde047; text-decoration: underline; }
@@ -310,10 +307,6 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .kickoff:hover { box-shadow: 0 6px 0 #a16207, 0 10px 18px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.55); }
 .kickoff:active { box-shadow: 0 1px 0 #a16207, 0 3px 8px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.4); }
 
-/* ----- language switch ----- */
-.langs { position: relative; z-index: 1; display: inline-flex; gap: 6px; margin: 10px 0 0; }
-.langs button { min-width: 44px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: #fff; font-size: .8rem; font-weight: 700; letter-spacing: .06em; cursor: pointer; }
-.langs button.on { border-color: #fde047; color: #0b2e1a; background: #fde047; }
 
 /* ----- end of match ----- */
 .finish { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 18px 14px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(4,22,12,.5) 0%, rgba(4,22,12,.99) 26%, rgb(4,22,12) 100%); animation: fadein .3s ease-out; }
@@ -356,3 +349,34 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 .sharemsg { margin: 0; min-height: 1.2em; text-align: center; font-size: .85rem; color: #fde047; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 .fin-actions .restart.big { margin-top: 0; }
+
+/* ----- hero buttons: how to play + language ----- */
+.herotools { position: absolute; top: 10px; left: 10px; z-index: 3; display: flex; gap: 6px; align-items: flex-start; }
+.langmenu { position: relative; }
+.langbtn { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: #fff; font-size: .8rem; font-weight: 700; letter-spacing: .04em; cursor: pointer; }
+.langbtn[aria-expanded="true"] { border-color: #fde047; color: #fde047; }
+.langlist { position: absolute; top: calc(100% + 6px); left: 0; min-width: 150px; display: flex; flex-direction: column; padding: 5px; border-radius: 12px; background: rgba(6,24,14,.97); border: 1px solid rgba(255,255,255,.25); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.langlist button { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 11px; border: 0; border-radius: 8px; background: transparent; color: #fff; font-size: .92rem; text-align: left; cursor: pointer; }
+.langlist button:hover, .langlist button:focus-visible { background: rgba(255,255,255,.1); }
+.langlist button.on { color: #fde047; font-weight: 700; }
+@media (max-width: 420px) {
+  .herotools { gap: 5px; }
+  .helpbtn, .langbtn, .musicbtn { padding: 6px 9px; font-size: .74rem; }
+}
+
+/* ----- pass the phone ----- */
+.passscreen { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); text-align: center; background: radial-gradient(circle at 50% 30%, #14532d 0%, #06190f 70%); animation: fadein .25s ease-out; overflow-y: auto; }
+.pass-context { margin: 0; font-size: .82rem; letter-spacing: .12em; text-transform: uppercase; opacity: .75; font-weight: 700; }
+.pass-phone { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; color: #fde047; margin: 8px 0 2px; animation: passSway 1.8s ease-in-out infinite; }
+.pass-arrows { display: inline-flex; }
+@keyframes passSway { 0%, 100% { transform: translateX(-14px); } 50% { transform: translateX(14px); } }
+@media (prefers-reduced-motion: reduce) { .pass-phone { animation: none; } }
+.pass-to { margin: 0; font-size: 1rem; opacity: .85; }
+.pass-player { margin: 0; font-family: "Anton", Impact, "Arial Narrow Bold", system-ui, sans-serif; font-style: italic; font-weight: 400; text-transform: uppercase; font-size: clamp(2.6rem, 14vw, 4.2rem); line-height: 1; color: #fde047; text-shadow: 0 4px 0 rgba(0,0,0,.45), 0 0 26px rgba(253,224,71,.3); }
+.pass-role { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; row-gap: 0; margin: 10px 0 4px; padding: 10px 18px 10px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.22); background: rgba(0,0,0,.3); text-align: left; min-width: 230px; }
+.pass-role .flag { grid-row: span 2; width: 62px; height: auto; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.pass-role span { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 1.05rem; text-transform: uppercase; letter-spacing: .06em; }
+.pass-role.shooter span { color: #4ade80; } .pass-role.keeper span { color: #fb923c; }
+.pass-role em { font-style: normal; opacity: .8; font-size: .9rem; }
+.pass-sub { margin: 4px 0 10px; max-width: 320px; font-weight: 600; font-size: 1.02rem; }
+.passscreen .restart.big { margin-top: 4px; min-width: 220px; }

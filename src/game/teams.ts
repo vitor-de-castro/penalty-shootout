@@ -150,6 +150,24 @@ export const KEEPER_COLOURS = ["#f97316", "#7c3aed", "#ec4899", "#eab308", "#06b
 
 // The keeper wears the first colour that is clearly different from the shooter's kit
 export const keeperMemo = new Map<string, string>();
+/** A readable number colour for a shirt: white on dark kits (black, deep purple), dark on light ones. */
+export const numberOn = (shirt: string) => {
+  const [r, g, b] = rgb(shirt);
+  return 0.299 * r + 0.587 * g + 0.114 * b < 120 ? "#f8fafc" : "#111827";
+};
+
+/**
+ * A random goalkeeper kit that is clearly different from the shooter's kit, skipping the colours in
+ * `avoid` (the keepers of the last round, so each round looks different) when there is a choice.
+ */
+export function pickKeeperKit(def: Team, att: Team, avoid: string[] = [], rnd: () => number = Math.random): string {
+  const score = (c: string) => Math.min(colourDist(c, att.shirt), colourDist(c, att.stripe ?? att.check ?? att.shirt), colourDist(c, att.shorts) + 40);
+  const clear = [def.keeper, ...KEEPER_COLOURS].filter((c, i, all) => all.indexOf(c) === i && score(c) >= 115);
+  const fresh = clear.filter((c) => !avoid.includes(c));
+  const pool = fresh.length ? fresh : clear;
+  return pool.length ? pool[Math.floor(rnd() * pool.length)] : keeperKit(def, att);
+}
+
 export function keeperKit(def: Team, att: Team): string {
   const key = `${def.name}|${att.name}|${att.shirt}`;
   const hit = keeperMemo.get(key);

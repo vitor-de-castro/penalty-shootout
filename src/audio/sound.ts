@@ -273,6 +273,17 @@ export const sfx = {
       at += d;
     }
   },
+  // When you save a penalty: a similar happy jingle to the goal one, but lower and with a firm last note
+  saveJingle() {
+    const notes: [number, number][] = [[392, 0.07], [523.25, 0.07], [659.25, 0.07], [783.99, 0.32]];
+    let at = 0.12; // just after the glove slap
+    for (const [f, d] of notes) {
+      tone(f, d * 1.9, "triangle", 0.17, undefined, at);
+      tone(f, d * 1.9, "square", 0.03, undefined, at);
+      at += d;
+    }
+    tone(196, 0.35, "triangle", 0.12, undefined, at - 0.32); // a warm low note under the last one
+  },
   // Victory: a bright, bouncy little fanfare
   fanfare() {
     const melody: [number, number][] = [

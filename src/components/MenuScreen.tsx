@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+
 import { analyticsEnabled } from "../analytics";
 import { DIFFS, MODES } from "../game/config";
 import { TEAMS, WC_TITLES } from "../game/teams";
@@ -30,6 +32,18 @@ interface Props {
 
 // The home screen: logo, mode / difficulty / team pickers, records and the kick-off button
 export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, scores, musicOn, mute, canInstall, iosHint, onHelp, onMusic, onKickOff, onInstall }: Props) {
+  const [langOpen, setLangOpen] = useState(false);
+  const langRef = useRef<HTMLDivElement>(null);
+  // close the language list on an outside tap or Escape
+  useEffect(() => {
+    if (!langOpen) return;
+    const away = (e: PointerEvent) => { if (!langRef.current?.contains(e.target as Node)) setLangOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setLangOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [langOpen]);
+
   const cupLine = scores.cup.r < 0
     ? <>{t("noCup")}</>
     : <><Cup size={26} /> {scores.cup.t} {t(scores.cup.t === 1 ? "titleOne" : "titleMany")} · {t("furthest")}: {roundName(scores.cup.r)}</>;
@@ -37,8 +51,25 @@ export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, scores, m
   return (
     <section className="menu">
       <header className="hero">
-        <button className="helpbtn" onClick={onHelp}><Icon name="help-circle" size={14} /> {t("howToPlay")}</button>
-        <button className="musicbtn" onClick={onMusic} aria-pressed={musicOn && !mute}><Icon name={musicOn && !mute ? "music" : "volume-x"} size={14} /> {musicOn && !mute ? t("musicOn") : t("musicOff")}</button>
+        <div className="herotools">
+          <button className="helpbtn" onClick={onHelp}><Icon name="help-circle" size={14} /> {t("howToPlay")}</button>
+          <div className="langmenu" ref={langRef}>
+            <button className="langbtn" onClick={() => setLangOpen((o) => !o)} aria-haspopup="menu" aria-expanded={langOpen} aria-label={t("language")}>
+              <Icon name="globe" size={14} /> {getLang().toUpperCase()}
+            </button>
+            {langOpen && (
+              <div className="langlist" role="menu">
+                {LANGS.map((l) => (
+                  <button key={l.id} role="menuitemradio" aria-checked={getLang() === l.id} lang={l.id} className={getLang() === l.id ? "on" : ""}
+                    onClick={() => { setLang(l.id); setLangOpen(false); }}>
+                    <span>{l.name}</span>{getLang() === l.id && <Icon name="check" size={14} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <button className="musicbtn" onClick={onMusic} aria-pressed={musicOn && !mute} aria-label={musicOn && !mute ? t("musicOn") : t("musicOff")} title={musicOn && !mute ? t("musicOn") : t("musicOff")}><Icon name={musicOn && !mute ? "music" : "volume-x"} size={14} /> {t("music")}</button>
         <HeroBall />
         <h1 className="logo">
           <span className="sr">Penalty Shootout</span>
@@ -53,11 +84,6 @@ export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, scores, m
           </svg>
         </h1>
         <p className="tag">{t("tagA")} <b>{t("tagB")}</b></p>
-        <div className="langs" role="group" aria-label={t("language")}>
-          {LANGS.map((l) => (
-            <button key={l.id} className={getLang() === l.id ? "on" : ""} aria-pressed={getLang() === l.id} lang={l.id} title={l.name} onClick={() => setLang(l.id)}>{l.label}</button>
-          ))}
-        </div>
       </header>
 
       <h2 className="sec">{t("chooseMode")}</h2>

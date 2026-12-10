@@ -6,6 +6,10 @@ import type { DiveKind, Player, Team } from "../game/types";
 
 export const OUTLINE = "rgba(0,0,0,0.3)";
 
+/** How a player feels, each from 0 to 1: hands on head after a miss, slumped shoulders after losing. */
+export interface Mood { hands: number; slump: number }
+export const NO_MOOD: Mood = { hands: 0, slump: 0 };
+
 // a limb drawn as a thick line with an outline underneath
 export function limb(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, width: number, color: string) {
   ctx.lineCap = "round";
@@ -74,7 +78,7 @@ export function drawGlove(ctx: CanvasRenderingContext2D, x: number, y: number, a
 
 export function drawKeeper(
   ctx: CanvasRenderingContext2D, x: number, y: number, rot: number, raise: number, kind: DiveKind, now: number,
-  color: string, skin: string, hair: string,
+  color: string, skin: string, hair: string, num = "#1f2937",
 ) {
   ctx.save();
   ctx.translate(x, y);
@@ -122,6 +126,7 @@ export function drawKeeper(
   ctx.fillRect(-5, -32, 10, 4);
   ctx.font = "bold 15px system-ui";
   ctx.textAlign = "center";
+  ctx.fillStyle = num;
   ctx.fillText("1", 0, -8);
   // arms + gloves
   const bob = Math.sin(now / 160) * 3 * (1 - raise);
@@ -161,15 +166,17 @@ export function drawKeeper(
 
 export function drawTaker(
   ctx: CanvasRenderingContext2D, x: number, y: number, sc: number, swing: number, kick: number | null,
-  kit: Team, celebrate: number, p: Player, moving: boolean, lift = 0,
+  kit: Team, celebrate: number, p: Player, moving: boolean, lift = 0, mood: Mood = NO_MOOD, shadow = true,
 ) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc, sc);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.fillStyle = "rgba(0,0,0,0.3)";
-  ctx.beginPath(); ctx.ellipse(0, 2, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
+  if (shadow) {
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    ctx.beginPath(); ctx.ellipse(0, 2, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   // leg angles (a) and knee bends (b)
   let aL: number, aR: number, bL: number, bR: number;
@@ -181,8 +188,9 @@ export function drawTaker(
   } else {
     const e = 1 - (1 - kick) * (1 - kick);
     aL = 0.05; bL = 0.08;
-    aR = lerp(lerp(-0.95, 1.15, e), 0.08, celebrate);
-    bR = lerp(lerp(1.25, 0.05, e), 0.05, celebrate);
+    const stand = Math.max(celebrate, mood.slump, mood.hands * 0.8); // celebrating, slumped or holding the head: both feet back on the ground
+    aR = lerp(lerp(-0.95, 1.15, e), 0.08, stand);
+    bR = lerp(lerp(1.25, 0.05, e), 0.05, stand);
   }
 
   const hipY = -52, THIGH = 27, CALF = 27;
@@ -224,6 +232,11 @@ export function drawTaker(
   ctx.fillRect(-15, -62, 2, 20);
   ctx.fillRect(13, -62, 2, 20);
 
+  // everything above the shorts drops a little when the player slumps
+  ctx.save();
+  ctx.translate(0, 8 * mood.slump);
+  ctx.scale(1 - 0.06 * mood.slump, 1); // shoulders narrow and drop
+
   // shirt: flat colour (stripes only where the kit has them), collar, number
   const shirt = () => {
     ctx.beginPath();
@@ -263,22 +276,38 @@ export function drawTaker(
   ctx.fillStyle = kit.num;
   ctx.fillText(String(p.n), 0, -68);
 
-  // arms: skin, short sleeve, hand
+  // arms: skin, short sleeve, hand. After a miss both hands go to the head (drawn after the head, so they sit in front of it)
+  const overHead: (() => void)[] = [];
   for (const side of [-1, 1]) {
     const base = kick === null ? (side === -1 ? -aL : -aR) * 0.8 : side * 0.9;
-    const a = lerp(base, side * (Math.PI - 0.45 + 0.4 * lift), celebrate);
+    const hang = lerp(base, side * 0.12, mood.slump);
+    const a = lerp(hang, side * (Math.PI - 0.45 + 0.4 * lift), celebrate);
     const arm = 27 * (1 + 0.35 * lift);
     const sx = side * 16;
     const sy = -91;
     const ex = sx + Math.sin(a) * arm + side * 4 * (1 - celebrate);
     const ey = sy + Math.cos(a) * arm;
-    limb(ctx, sx, sy, ex, ey, 7, p.skin);
-    ctx.fillStyle = p.skin;
-    ctx.beginPath(); ctx.arc(ex, ey, 4.5, 0, Math.PI * 2); ctx.fill();
-    limb(ctx, sx, sy, lerp(sx, ex, SLEEVE), lerp(sy, ey, SLEEVE), 10, kit.shirt);
+    if (mood.hands > 0.001) {
+      const k = mood.hands;
+      const mx = lerp((sx + ex) / 2, side * 26, k), my = lerp((sy + ey) / 2, -101, k); // elbow out to the side
+      const hx = lerp(ex, side * 8, k), hy = lerp(ey, -112, k); // hand on the head
+      limb(ctx, sx, sy, mx, my, 7, p.skin);
+      limb(ctx, sx, sy, lerp(sx, mx, SLEEVE + 0.2), lerp(sy, my, SLEEVE + 0.2), 10, kit.shirt);
+      overHead.push(() => {
+        limb(ctx, mx, my, hx, hy, 7, p.skin);
+        ctx.fillStyle = p.skin;
+        ctx.beginPath(); ctx.arc(hx, hy, 4.8, 0, Math.PI * 2); ctx.fill();
+      });
+    } else {
+      limb(ctx, sx, sy, ex, ey, 7, p.skin);
+      ctx.fillStyle = p.skin;
+      ctx.beginPath(); ctx.arc(ex, ey, 4.5, 0, Math.PI * 2); ctx.fill();
+      limb(ctx, sx, sy, lerp(sx, ex, SLEEVE), lerp(sy, ey, SLEEVE), 10, kit.shirt);
+    }
   }
 
-  // neck and head, seen from behind (no ears)
+  // neck and head, seen from behind (no ears); the head dips when the player slumps
+  ctx.translate(0, 3.5 * mood.slump);
   box(ctx, -4, -101, 8, 9, p.skin);
   ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 1.4;
@@ -301,5 +330,7 @@ export function drawTaker(
       ctx.globalAlpha = 1;
     }
   }
+  for (const fn of overHead) fn();
+  ctx.restore(); // upper body
   ctx.restore();
 }

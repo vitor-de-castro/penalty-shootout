@@ -60,6 +60,7 @@ export interface Game {
   cheerPower: number;
   cpuTeam: Team;
   takerIdx: number; // which of PLAYERS is taking the current kick
+  gk: { mine: string; theirs: string } | null; // goalkeeper shirt colours for this match, chosen when it is first drawn
   perfect: number;  // your shots stopped right in the green zone
   corners: number;  // your goals in the top corners
 }
