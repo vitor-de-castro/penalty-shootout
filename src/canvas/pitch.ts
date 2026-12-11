@@ -79,7 +79,7 @@ function paintStatic(ctx: CanvasRenderingContext2D) {
   ctx.strokeStyle = "rgba(255,255,255,0.85)";
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(0, 240); ctx.lineTo(W, 240); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(290, 240); ctx.lineTo(270, 295); ctx.lineTo(530, 295); ctx.lineTo(510, 240); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(150, 240); ctx.lineTo(128, 300); ctx.lineTo(672, 300); ctx.lineTo(650, 240); ctx.stroke();
   ctx.fillStyle = "#fff";
   ctx.beginPath(); ctx.ellipse(SPOT.x, SPOT.y + 12, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
   // soft darkening towards the edges (baked in once; it sits under the players, which is hardly noticeable)

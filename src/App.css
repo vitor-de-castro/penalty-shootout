@@ -408,3 +408,5 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 
 .randkit { width: 128px; height: 50px; display: block; }
 .randkit path { fill: rgba(0,0,0,.18); stroke: rgba(255,255,255,.6); stroke-width: 1.4; stroke-dasharray: 3.2 2.6; stroke-linejoin: round; }
+
+.randkit { width: 127px; }
