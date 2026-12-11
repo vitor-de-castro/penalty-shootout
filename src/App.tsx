@@ -104,7 +104,7 @@ export default function App() {
   }, [team, mode, diff, names, oppName]);
 
   // The crowd murmur belongs to the match, so it is silent on the home screen
-  useEffect(() => { if (hasAmbient()) applyAmbient(screen === "game"); }, [screen]);
+  useEffect(() => { if (hasAmbient()) applyAmbient(screen === "game" && !finish); }, [screen, finish]);
 
   // Menu music. Browsers only allow sound after a first tap, so the first tap or key starts it.
   useEffect(() => {
@@ -1012,7 +1012,7 @@ export default function App() {
     live.muted = next;
     store("ps-mute", next ? "1" : "0");
     setMute(next);
-    applyAmbient(screen === "game");
+    applyAmbient(screen === "game" && !finish);
   }
 
   /* ----- render ----- */

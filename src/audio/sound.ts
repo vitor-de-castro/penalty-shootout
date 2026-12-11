@@ -56,24 +56,74 @@ export function noise(dur: number, vol: number, filter: BiquadFilterType, freq: 
   src.start(t);
 }
 
-// Soft crowd murmur that runs under the game
+// Real crowd recording (20 s, made seamless) that loops quietly under the match.
+// It is fetched and decoded once, the first time a match starts; until then (or offline without it)
+// a soft filtered-noise murmur plays instead. Looping runs on the audio thread, so it costs the game nothing.
+const AMBIENT_GAIN = 0.32;
+let crowdBuf: AudioBuffer | null = null;
+let crowdLoading = false;
+let crowdSrc: AudioBufferSourceNode | null = null;
+let fallbackSrc: AudioBufferSourceNode | null = null;
+let fallbackGain: GainNode | null = null;
+let ambientWanted = false;
+
+function startRecording(c: AudioContext) {
+  if (!ambient || !crowdBuf || crowdSrc) return;
+  crowdSrc = c.createBufferSource();
+  crowdSrc.buffer = crowdBuf;
+  crowdSrc.loop = true;
+  crowdSrc.loopStart = 0.04; // skip the few silent milliseconds mp3 adds at both ends
+  crowdSrc.loopEnd = crowdBuf.duration - 0.04;
+  crowdSrc.connect(ambient);
+  crowdSrc.start(0, 0.04);
+}
+
+function loadRecording(c: AudioContext) {
+  if (crowdBuf || crowdLoading) return;
+  crowdLoading = true;
+  fetch("/sounds/crowd-loop.mp3")
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no crowd file"))))
+    .then((data) => c.decodeAudioData(data))
+    .then((buf) => {
+      crowdBuf = buf;
+      if (fallbackSrc) { fallbackSrc.stop(); fallbackSrc.disconnect(); fallbackSrc = null; }
+      if (ambientWanted) startRecording(c);
+    })
+    .catch(() => { crowdLoading = false; });
+}
+
 export function applyAmbient(on = true) {
   const c = ac();
   if (!c) return;
+  ambientWanted = on;
   if (!ambient) {
-    const src = c.createBufferSource();
-    src.buffer = noiseBuffer(c, 3);
-    src.loop = true;
-    const f = c.createBiquadFilter();
-    f.type = "bandpass";
-    f.frequency.value = 520;
-    f.Q.value = 0.5;
     ambient = c.createGain();
     ambient.gain.value = 0;
-    src.connect(f).connect(ambient).connect(c.destination);
-    src.start();
+    ambient.connect(c.destination);
+    loadRecording(c);
   }
-  ambient.gain.setTargetAtTime(live.muted || !on ? 0 : 0.04, c.currentTime, 0.2);
+  if (on && !crowdBuf) {
+    // fallback murmur while the recording is still loading (or missing)
+    if (!fallbackSrc) {
+      fallbackSrc = c.createBufferSource();
+      fallbackSrc.buffer = noiseBuffer(c, 3);
+      fallbackSrc.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = "bandpass";
+      f.frequency.value = 520;
+      f.Q.value = 0.5;
+      fallbackGain = c.createGain();
+      fallbackGain.gain.value = 0.12;
+      fallbackSrc.connect(f).connect(fallbackGain).connect(ambient);
+      fallbackSrc.start();
+    }
+  } else if (crowdBuf && fallbackSrc) {
+    fallbackSrc.stop();
+    fallbackSrc.disconnect();
+    fallbackSrc = null;
+  }
+  if (on && crowdBuf) startRecording(c);
+  ambient.gain.setTargetAtTime(live.muted || !on ? 0 : AMBIENT_GAIN, c.currentTime, 0.4);
 }
 
 // A stadium roar made only of crowd-like noise (no synth tones): voices gliding

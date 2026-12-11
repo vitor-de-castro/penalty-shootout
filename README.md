@@ -92,3 +92,7 @@ I designed and directed this project and tested it on real devices. The code was
 
 Vitor de Castro, full-stack developer based in France.
 [Portfolio](https://vitor-de-castro.github.io/)
+
+## Sound credits
+
+Sound effects are synthesised in the browser. The background crowd loop is a trimmed excerpt of "football crowd" by freesound_community, from Pixabay (Pixabay Content License).
