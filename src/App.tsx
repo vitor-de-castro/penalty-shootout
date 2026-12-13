@@ -238,11 +238,11 @@ export default function App() {
         doneAt.current = 0;
         if (s.phase === "result" && s.outcome !== "goal") mood = { hands: clamp(el / 260), slump: 0 };
       }
-      let tx = 300, ty = 492, swing = 0, kick: number | null = null, celebrate = 0;
+      let tx = 300, ty = 506, swing = 0, kick: number | null = null, celebrate = 0;
       if (s.phase === "runup") {
         const p = clamp(el / RUNUP_MS);
         tx = lerp(300, 362, p);
-        ty = lerp(492, 438, p);
+        ty = lerp(506, 452, p);
         swing = el * 0.022;
         if (el > RUNUP_MS - KICK_MS) kick = clamp((el - (RUNUP_MS - KICK_MS)) / KICK_MS);
       } else if (s.phase === "flight" || s.phase === "result" || s.phase === "done") {
@@ -1160,7 +1160,7 @@ export default function App() {
         <div className="curve" role="group" aria-label={t("curveGroup")}>
           {([-1, 0, 1] as const).map((c) => (
             <button key={c} className={curve === c ? "on" : ""} onClick={() => chooseCurve(c)}>
-              {c === -1 ? <><Icon name="corner-up-left" size={16} /> {t("swerveL")}</> : c === 1 ? <>{t("swerveR")} <Icon name="corner-up-right" size={16} /></> : t("straight")}
+              {c === -1 ? <><Icon name="corner-up-right" size={16} /> {t("swerveL")}</> : c === 1 ? <>{t("swerveR")} <Icon name="corner-up-left" size={16} /></> : t("straight")}
             </button>
           ))}
         </div>
