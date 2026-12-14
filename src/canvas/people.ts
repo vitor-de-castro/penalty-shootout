@@ -78,7 +78,7 @@ export function drawGlove(ctx: CanvasRenderingContext2D, x: number, y: number, a
 
 export function drawKeeper(
   ctx: CanvasRenderingContext2D, x: number, y: number, rot: number, raise: number, kind: DiveKind, now: number,
-  color: string, skin: string, hair: string, num = "#1f2937",
+  color: string, skin: string, hair: string, num = "#1f2937", otherHand = false,
 ) {
   ctx.save();
   ctx.translate(x, y);
@@ -131,7 +131,8 @@ export function drawKeeper(
   // arms + gloves
   const bob = Math.sin(now / 160) * 3 * (1 - raise);
   for (const side of [-1, 1]) {
-    const top = side === up;
+    // on a high dive either hand can be the one that reaches the ball
+    const top = kind === "high" && otherHand ? side === -up && up !== 0 : side === up;
     let tx: number, ty: number;
     if (kind === "low") { tx = side * 7; ty = top ? -86 : -80; }                     // both arms stretched out in front
     else if (kind === "high") { tx = top ? side * 5 : side * 22; ty = top ? -92 : -52; } // one arm reaching, one bent

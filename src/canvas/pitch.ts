@@ -5,6 +5,9 @@ import { drawCrowd } from "./crowd";
 
 /* ---------- drawing helpers ---------- */
 
+/** Throw the saved pictures away so they are painted again. Phones can drop the memory of hidden canvases. */
+export function resetLayers() { staticLayer = null; crowdLayer = null; crowdKey = ""; netLayer = null; }
+
 let staticLayer: HTMLCanvasElement | null = null;
 let crowdLayer: HTMLCanvasElement | null = null;
 let crowdKey = "";

@@ -65,6 +65,8 @@ const MAX_SPRITES = 70;
  * Draws a player with cel-shaded edges at (x, y). `key` must describe everything that changes how the
  * player looks (kit, pose...) except the position. `draw` must draw the player with its anchor at (ax, ay).
  */
+export function clearCel() { cache.clear(); }
+
 export function drawCel(
   ctx: CanvasRenderingContext2D, key: string, x: number, y: number, bw: number, bh: number, ax: number, ay: number,
   draw: (c: CanvasRenderingContext2D, ax: number, ay: number) => void,

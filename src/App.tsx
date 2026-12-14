@@ -5,9 +5,9 @@ import { music } from "./audio/music";
 import { ac, applyAmbient, hasAmbient, roar, sfx } from "./audio/sound";
 import { drawBall } from "./canvas/ball";
 import { drawCountdown, drawMeter, drawReticle } from "./canvas/hud";
-import { drawCel } from "./canvas/cel";
+import { clearCel, drawCel } from "./canvas/cel";
 import { NO_MOOD, drawKeeper, drawTaker, type Mood } from "./canvas/people";
-import { drawFrame, drawNet, drawPitch } from "./canvas/pitch";
+import { drawFrame, drawNet, drawPitch, resetLayers } from "./canvas/pitch";
 import { Cup } from "./components/Cup";
 import { FinishScreen } from "./components/FinishScreen";
 import { PassScreen, type PassInfo } from "./components/PassScreen";
@@ -53,6 +53,8 @@ export default function App() {
   const [names, setNames] = useState<[string, string]>(() => [load("ps-p1") ?? "", load("ps-p2") ?? ""]);
   const [oppName, setOppName] = useState<string>(() => load("ps-opp") ?? "");
   const p1 = names[0].trim() || t("p1"), p2 = names[1].trim() || t("p2");
+  const swapArm = useRef(false);
+  const swapFor = useRef(0);
   const [friendName, setFriendName] = useState("");
   const [diff, setDiff] = useState<DiffId>(() => { const d = load("ps-diff"); return d === "easy" || d === "hard" ? d : "normal"; });
   const [help, setHelp] = useState<"menu" | "start" | null>(null);
@@ -105,6 +107,16 @@ export default function App() {
 
   // The crowd murmur belongs to the match, so it is silent on the home screen
   useEffect(() => { if (hasAmbient()) applyAmbient(screen === "game" && !finish); }, [screen, finish]);
+  // the saved stadium/net/player pictures are painted again whenever a match starts or the page comes back,
+  // so a phone that dropped their memory in the background can never leave holes in the picture
+  useEffect(() => { if (screen === "game") { resetLayers(); clearCel(); } }, [screen]);
+  useEffect(() => {
+    const redo = () => { if (!document.hidden) { resetLayers(); clearCel(); } };
+    document.addEventListener("visibilitychange", redo);
+    window.addEventListener("pageshow", redo);
+    window.addEventListener("orientationchange", redo);
+    return () => { document.removeEventListener("visibilitychange", redo); window.removeEventListener("pageshow", redo); window.removeEventListener("orientationchange", redo); };
+  }, []);
 
   // Menu music. Browsers only allow sound after a first tap, so the first tap or key starts it.
   useEffect(() => {
@@ -217,8 +229,11 @@ export default function App() {
       const qRot = Math.round(pose.rot * 20) / 20, qRaise = Math.round(pose.raise * 20) / 20;
       const qNow = Math.round(now / 160 / (Math.PI / 8)) * (Math.PI / 8) * 160; // the glove bob, in 16 steps
       const keeperNum = numberOn(keeperColor);
-      drawCel(ctx, `k|${keeperColor}|${keeperLook.skin}|${keeperLook.hair}|${qRot}|${qRaise}|${pose.kind}|${pose.raise < 0.05 ? qNow % (Math.PI * 160 * 2) : 0}`, pose.x, pose.y, 230, 220, 115, 125,
-        (c, ax, ay) => drawKeeper(c, ax, ay, qRot, qRaise, pose.kind, qNow, keeperColor, keeperLook.skin, keeperLook.hair, keeperNum));
+      // every dive picks which hand reaches for the ball
+      if (s.phase === "flight" && swapFor.current !== s.t0) { swapFor.current = s.t0; swapArm.current = Math.random() < 0.5; }
+      const otherHand = swapArm.current && pose.kind === "high";
+      drawCel(ctx, `k|${keeperColor}|${keeperLook.skin}|${keeperLook.hair}|${qRot}|${qRaise}|${pose.kind}|${otherHand ? "L" : "R"}|${pose.raise < 0.05 ? qNow % (Math.PI * 160 * 2) : 0}`, pose.x, pose.y, 230, 220, 115, 125,
+        (c, ax, ay) => drawKeeper(c, ax, ay, qRot, qRaise, pose.kind, qNow, keeperColor, keeperLook.skin, keeperLook.hair, keeperNum, otherHand));
       drawFrame(ctx);
 
       // taker
