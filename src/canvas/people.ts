@@ -132,9 +132,9 @@ export function drawKeeper(
   const bob = Math.sin(now / 160) * 3 * (1 - raise);
   for (const side of [-1, 1]) {
     // on a high dive either hand can be the one that reaches the ball
-    const top = kind === "high" && otherHand ? side === -up && up !== 0 : side === up;
+    const top = (kind === "high" || kind === "low") && otherHand ? side === -up && up !== 0 : side === up;
     let tx: number, ty: number;
-    if (kind === "low") { tx = side * 7; ty = top ? -86 : -80; }                     // both arms stretched out in front
+    if (kind === "low") { tx = top ? side * 6 : side * 24; ty = top ? -88 : -46; }     // one-handed stretch: one arm reaches, the other bends in
     else if (kind === "high") { tx = top ? side * 5 : side * 22; ty = top ? -92 : -52; } // one arm reaching, one bent
     else if (kind === "jump") { tx = side * 15; ty = -88; }                          // star jump
     else { tx = side * 38; ty = -30; }                                               // arms wide
@@ -312,24 +312,48 @@ export function drawTaker(
   box(ctx, -4, -101, 8, 9, p.skin);
   ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 1.4;
+  // Soft hair shading: the colour fades out towards the skin (used for the fade and the buzz cut)
+  const shaded = (stops: [number, string][]) => {
+    ctx.fillStyle = p.skin;
+    ctx.beginPath(); ctx.ellipse(0, -106, 10, 11.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(0, -106, 10, 11.5, 0, 0, Math.PI * 2); ctx.clip();
+    const grad = ctx.createLinearGradient(0, -118, 0, -94);
+    for (const [at, a] of stops) grad.addColorStop(at, p.hair + a);
+    ctx.fillStyle = grad;
+    ctx.fillRect(-12, -118, 24, 26);
+    ctx.restore();
+    ctx.beginPath(); ctx.ellipse(0, -106, 10, 11.5, 0, 0, Math.PI * 2); ctx.stroke();
+  };
   if (p.style === "afro") {
+    // bumpy outline: a ring of curls around a solid core
     ctx.fillStyle = p.hair;
-    ctx.beginPath(); ctx.arc(0, -109, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const curls: [number, number][] = [];
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 9) curls.push([Math.cos(a) * 12.5, -109 + Math.sin(a) * 12]);
+    ctx.beginPath();
+    for (const [cx, cy] of curls) { ctx.moveTo(cx + 4.6, cy); ctx.arc(cx, cy, 4.6, 0, Math.PI * 2); }
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -109, 12.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    for (const [cx, cy] of curls) { ctx.moveTo(cx + 4.6, cy); ctx.arc(cx, cy, 4.6, 0, Math.PI * 2); }
+    ctx.fill();
   } else if (p.style === "long") {
     ctx.fillStyle = p.hair;
     ctx.beginPath();
     ctx.moveTo(-10, -106); ctx.lineTo(-9, -86); ctx.quadraticCurveTo(0, -81, 9, -86); ctx.lineTo(10, -106);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(0, -106, 10, 11.5, 0, 0, Math.PI * 2); ctx.fill();
-  } else {
-    ctx.fillStyle = p.style === "bald" ? p.skin : p.style === "buzz" ? p.skin : p.hair;
+    // strand lines
+    ctx.strokeStyle = "rgba(0,0,0,.28)";
+    ctx.lineWidth = 1;
+    for (const k of [-6, -2, 2, 6]) { ctx.beginPath(); ctx.moveTo(k, -114); ctx.quadraticCurveTo(k * 1.3, -98, k * 1.1, -84); ctx.stroke(); }
+  } else if (p.style === "bald") {
+    ctx.fillStyle = p.skin;
     ctx.beginPath(); ctx.ellipse(0, -106, 10, 11.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    if (p.style === "buzz") {
-      ctx.fillStyle = p.hair;
-      ctx.globalAlpha = 0.65;
-      ctx.beginPath(); ctx.ellipse(0, -106, 10, 11.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1;
-    }
+  } else if (p.style === "buzz") {
+    shaded([[0, "dd"], [0.6, "99"], [1, "22"]]); // stubble fading to skin at the neck
+  } else {
+    shaded([[0, "ff"], [0.5, "ff"], [0.78, "99"], [1, "00"]]); // "short" is now the skin fade
   }
   for (const fn of overHead) fn();
   ctx.restore(); // upper body
