@@ -12,6 +12,8 @@ import { Icon } from "./Icon";
 import { ScoreTable } from "./ScoreTable";
 import { Flag, KitPiece, Star } from "./TeamParts";
 
+const REDUCED = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 interface Props {
   mode: Mode;
   onMode: (m: Mode) => void;
@@ -79,8 +81,9 @@ export function MenuScreen({ mode, onMode, diff, onDiff, team, onTeam, oppName, 
           <span className="sr">Penalty Shootout</span>
           <svg viewBox="0 0 420 200" overflow="visible" aria-hidden="true">
             <defs>
-              <linearGradient id="logoGold" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#fef08a" /><stop offset=".55" stopColor="#facc15" /><stop offset="1" stopColor="#f59e0b" />
+              <linearGradient id="logoGold" x1="0" y1="0" x2="0" y2="1" spreadMethod="repeat">
+                <stop offset="0" stopColor="#fef08a" /><stop offset=".25" stopColor="#facc15" /><stop offset=".5" stopColor="#f59e0b" /><stop offset=".75" stopColor="#facc15" /><stop offset="1" stopColor="#fef08a" />
+                {!REDUCED && <animateTransform attributeName="gradientTransform" type="translate" values="0 0;0 .5;0 0" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" dur="5s" repeatCount="indefinite" />}
               </linearGradient>
             </defs>
             <text className="t1" x="22" y="88" textLength="350" lengthAdjust="spacingAndGlyphs">PENALTY</text>
