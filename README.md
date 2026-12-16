@@ -95,4 +95,4 @@ Vitor de Castro, full-stack developer based in France.
 
 ## Sound credits
 
-Sound effects are synthesised in the browser. The background crowd loop is a trimmed excerpt of "football crowd" by freesound_community, from Pixabay (Pixabay Content License).
+Sound effects are synthesised in the browser. The background crowd loop is a trimmed excerpt of "football crowd" by freesound_community, from Pixabay (Pixabay Content License). The goal cheer is a trimmed excerpt of "19 football crowd reaction to goal" by djones, and the miss groan a trimmed excerpt of "Crowd reaction at ice hockey match" by icmusic, both from Freesound (CC0, public domain).

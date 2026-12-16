@@ -18,7 +18,7 @@ import { Lobby } from "./components/Lobby";
 import { MenuScreen } from "./components/MenuScreen";
 import { TeamPicker } from "./components/TeamPicker";
 import { CPU_AIMS, DIFFS, DIVES, KEEPERS, MODES, ROUND_COUNT, TIP_COUNT } from "./game/config";
-import { CH, GOAL, RESULT_MS, RUNUP_MS, SAVE_MS, TOP, TOTAL_SHOTS, W } from "./game/constants";
+import { CH, GOAL, RESULT_MS, RUNUP_MS, SAVE_MS, SPOT, TOP, TOTAL_SHOTS, W } from "./game/constants";
 import { diveProgress, keeperPose, nearestDive, newGame, powerAt, versus } from "./game/engine";
 import { buzz } from "./game/haptics";
 import { live } from "./game/live";
@@ -49,6 +49,7 @@ export default function App() {
   const [finish, setFinish] = useState<Finish | null>(null);
   const [ui, setUi] = useState<Phase>("aim");
   const [curve, setCurve] = useState<-1 | 0 | 1>(0);
+  const [pan, setPan] = useState(false);
   const [mute, setMute] = useState(() => load("ps-mute") === "1");
   const [vib, setVib] = useState(() => load("ps-vib") !== "0");
   const [names, setNames] = useState<[string, string]>(() => [load("ps-p1") ?? "", load("ps-p2") ?? ""]);
@@ -250,7 +251,7 @@ export default function App() {
     if (mine && o === "goal") { spawnConfetti(); sfx.jingle(); }
     if (!mine && o === "saved") sfx.saveJingle();
 
-    const text = t(`${mine ? "b" : "k"}.${o}` as Key);
+    const text = o === "goal" && s.chip ? t("panenkaGoal") : t(`${mine ? "b" : "k"}.${o}` as Key);
     setBanner({ text, tone: o === "post" || o === "bar" ? "neutral" : good ? "good" : "bad" });
     setUi("result");
     syncHud();
@@ -371,11 +372,12 @@ export default function App() {
   // Work out where the ball goes, whether the keeper gets there, then start the run-up
   function launch(aim: Point, power: number, shotCurve: -1 | 0 | 1, dive: Dive) {
     const s = g.current;
+    const chip = s.chip; // a Panenka: always soft and accurate, but slow
     const dev = power - 0.78;
-    const spread = dev > 0 ? Math.max(0, dev - 0.08) * 260 : Math.max(0, -dev - 0.08) * 120;
+    const spread = chip ? 4 : dev > 0 ? Math.max(0, dev - 0.08) * 260 : Math.max(0, -dev - 0.08) * 120;
     const mag = (spread + (shotCurve !== 0 ? 10 : 0)) * (0.4 + Math.random() * 0.6);
     const ang = Math.random() * Math.PI * 2;
-    const lob = power > 0.92 ? (power - 0.92) * 600 : 0;
+    const lob = !chip && power > 0.92 ? (power - 0.92) * 600 : 0;
     const t = {
       x: clamp(aim.x + Math.cos(ang) * mag, GOAL.x - 90, GOAL.x + GOAL.w + 90),
       y: clamp(aim.y + Math.sin(ang) * mag - lob, GOAL.y - 70, GOAL.y + GOAL.h - 8),
@@ -383,7 +385,9 @@ export default function App() {
     s.target = t;
     s.power = power;
     s.shotCurve = shotCurve;
-    s.flightMs = lerp(950, 470, power);
+    s.flightMs = chip ? 1250 : lerp(950, 470, power);
+    s.panenka = false;
+    setPan(false);
     s.dive = dive;
 
     const kp = keeperPose(dive, diveProgress(s.flightMs));
@@ -405,7 +409,7 @@ export default function App() {
     setUi("runup");
     sfx.whistle();
     if (s.mode === "online") {
-      room.current?.send({ t: "shot", k: kickNo(), tx: t.x, ty: t.y, power, curve: shotCurve, flight: s.flightMs, outcome: s.outcome, i: Math.max(0, DIVES.indexOf(dive)) });
+      room.current?.send({ t: "shot", k: kickNo(), tx: t.x, ty: t.y, power, curve: shotCurve, flight: s.flightMs, chip, outcome: s.outcome, i: Math.max(0, DIVES.indexOf(dive)) });
     }
   }
 
@@ -505,6 +509,7 @@ export default function App() {
       s.power = m.power;
       s.shotCurve = m.curve as -1 | 0 | 1;
       s.flightMs = m.flight;
+      s.chip = !!m.chip;
       s.outcome = m.outcome as Outcome;
       s.dive = DIVES[m.i] ?? s.dive;
       s.phase = "runup";
@@ -650,13 +655,19 @@ export default function App() {
     // the keeper watches the top corners more closely, because they are the classic spot
     const cornerRead = Math.min(0.7, 0.2 + live.cfg.read);
     const readChance = Math.min(0.85, (corner ? Math.max(base, cornerRead) * (s.curve !== 0 ? 0.6 : 1) : s.curve !== 0 ? base * 0.25 : base) * live.keeperStyle.readMul);
-    const dive = Math.random() < readChance ? nearestDive(s.locked) : DIVES[Math.floor(Math.random() * DIVES.length)];
+    // against a Panenka the keeper has to guess: about 3 times in 10 he waits in the middle
+    const sides = DIVES.filter((d) => Math.abs(d.x - SPOT.x) > 40);
+    const centre = DIVES.filter((d) => Math.abs(d.x - SPOT.x) <= 40);
+    const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+    const dive = s.chip ? pick(Math.random() < 0.3 ? centre : sides)
+      : Math.random() < readChance ? nearestDive(s.locked) : pick(DIVES);
     launch(s.locked, power, s.curve, dive);
   }
 
   // Computer's kick: you are the keeper and already picked s.dive
   function cpuShoot() {
     const s = g.current;
+    s.chip = false;
     const base = CPU_AIMS[Math.floor(Math.random() * CPU_AIMS.length)];
     const aim = { x: base.x + (Math.random() - 0.5) * 30, y: base.y + (Math.random() - 0.5) * 20 };
     const power = live.cfg.cpuMin + Math.random() * live.cfg.cpuRange;
@@ -675,11 +686,14 @@ export default function App() {
 
   function lockAim(t: Point) {
     const s = g.current;
+    s.chip = s.panenka;
+    if (s.chip) t = { x: clamp(t.x, GOAL.x + GOAL.w * 0.36, GOAL.x + GOAL.w * 0.64), y: clamp(t.y, GOAL.y + 30, GOAL.y + 80) }; // always down the middle
     s.hover = t;
     s.locked = t;
     s.phase = "power";
     s.t0 = performance.now();
     setUi("power");
+    if (s.chip) shoot(0.3); // no power meter for a Panenka
   }
 
   api.current = {
@@ -785,6 +799,7 @@ export default function App() {
     const keep = g.current.curve;
     g.current = newGame(mode, cpuTeam);
     g.current.curve = keep;
+    setPan(false);
     particles.current = [];
     setBanner(null);
     setFinish(null);
@@ -793,7 +808,17 @@ export default function App() {
     setScreen("game");
   }
 
+  function togglePanenka() {
+    const s = g.current;
+    s.panenka = !s.panenka;
+    if (s.panenka) { s.curve = 0; setCurve(0); }
+    setPan(s.panenka);
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+
   function chooseCurve(c: -1 | 0 | 1) {
+    g.current.panenka = false;
+    setPan(false);
     g.current.curve = c;
     setCurve(c);
     (document.activeElement as HTMLElement | null)?.blur();
@@ -858,7 +883,7 @@ export default function App() {
     : t("shotOf", { n: Math.min(hud.yourHist.length + 1, TOTAL_SHOTS), t: TOTAL_SHOTS });
   const taker = `#${(g0.turn === "you" ? team : g0.cpuTeam).squad[g0.takerIdx].n}`;
   const hint =
-    ui === "aim" ? t(coarse ? "hAimTouch" : "hAimMouse")
+    ui === "aim" ? (pan ? t("hAimPan") : t(coarse ? "hAimTouch" : "hAimMouse"))
     : ui === "power" ? t(coarse ? "hPowerTouch" : "hPowerMouse")
     : ui === "save" ? t(coarse ? "hSaveTouch" : "hSaveMouse")
     : ui === "wait" ? (mode === "local" ? t("hPass") : g0.turn === "you" ? t("hWaitDive") : t("hWaitShot"))
@@ -963,7 +988,7 @@ export default function App() {
           />
         )}
 
-        <CurveBar curve={curve} onChoose={chooseCurve} />
+        <CurveBar curve={pan ? null : curve} panenka={pan} onChoose={chooseCurve} onPanenka={togglePanenka} canChip={ui === "aim" || ui === "power"} />
 
         {vibMsg && <p className="vibmsg" role="status">{vibMsg}</p>}
         <p className="hint">{!finish ? `${kickLabel} (${taker})${hint ? `: ${hint}` : ""}` : ""}</p>

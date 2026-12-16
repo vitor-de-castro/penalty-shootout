@@ -129,7 +129,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, now: number, r: SceneRe
     const p = clamp(el / s.flightMs);
     bx = lerp(SPOT.x, s.target.x, p) + s.shotCurve * 70 * Math.sin(Math.PI * p);
     const ground = lerp(SPOT.y, s.target.y, p);
-    by = ground - Math.sin(Math.PI * p) * lerp(95, 45, s.power);
+    by = ground - Math.sin(Math.PI * p) * (s.chip ? 150 : lerp(95, 45, s.power));
     br = lerp(11, 6.5, p);
     spin = p * 14 * (s.shotCurve === 0 ? 1 : 2.2);
     shadow = { x: bx, y: ground + 8 };

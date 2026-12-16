@@ -214,7 +214,7 @@ export function awayKit(t: Team, vs: Team): Team {
 }
 
 /** Goalkeepers get a different hair colour and cut every match (the same on both phones online). */
-export type KeeperStyle = "short" | "buzz" | "long" | "bald" | "quiff";
+export type KeeperStyle = "short" | "buzz";
 const hairMemo = new Map<string, { hair: string; style: KeeperStyle }>();
 export function keeperHair(team: string, color: string, skin: string): { hair: string; style: KeeperStyle } {
   const key = `${team}|${color}|${skin}`;
@@ -222,7 +222,7 @@ export function keeperHair(team: string, color: string, skin: string): { hair: s
   if (hit) return hit;
   const rnd = seededRandom(`${team}|${color}|hair`);
   const hairs = isDark(skin) ? [HAIR.black] : skin === SK.fair || skin === SK.light ? Object.values(HAIR) : [HAIR.black, HAIR.dark, HAIR.brown];
-  const styles: KeeperStyle[] = ["short", "buzz", "long", "bald", "quiff"];
+  const styles: KeeperStyle[] = ["short", "buzz"];
   const look = { hair: hairs[Math.floor(rnd() * hairs.length)], style: styles[Math.floor(rnd() * styles.length)] };
   hairMemo.set(key, look);
   return look;

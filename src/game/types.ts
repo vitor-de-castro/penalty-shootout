@@ -52,6 +52,8 @@ export interface Game {
   curve: -1 | 0 | 1;      // what the player picked with the buttons
   shotCurve: -1 | 0 | 1;  // the curve of the shot being taken (player or computer)
   flightMs: number;
+  chip: boolean;        // the shot being taken is a Panenka (slow, high, down the middle)
+  panenka: boolean;     // the Panenka button is armed for your next kick
   you: number;
   cpu: number;
   yourHist: Outcome[];

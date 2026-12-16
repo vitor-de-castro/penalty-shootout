@@ -78,7 +78,35 @@ function startRecording(c: AudioContext) {
   crowdSrc.start(0, 0.04);
 }
 
+// Short real crowd reactions: a cheer when a goal goes in, a groan when a kick does not score
+const cues: Record<"goal" | "miss", AudioBuffer | null> = { goal: null, miss: null };
+let cuesLoading = false;
+function loadCues(c: AudioContext) {
+  if (cuesLoading) return;
+  cuesLoading = true;
+  for (const name of ["goal", "miss"] as const) {
+    fetch(`/sounds/${name}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no cue"))))
+      .then((data) => c.decodeAudioData(data))
+      .then((buf) => { cues[name] = buf; })
+      .catch(() => { /* the synthesised sounds stay as the fallback */ });
+  }
+}
+function playCue(name: "goal" | "miss", gain: number): boolean {
+  const c = ac(), buf = cues[name];
+  if (!c || !buf) return false;
+  if (live.muted) return true;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const g = c.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(c.destination);
+  src.start();
+  return true;
+}
+
 function loadRecording(c: AudioContext) {
+  loadCues(c);
   if (crowdBuf || crowdLoading) return;
   crowdLoading = true;
   fetch("/sounds/crowd-loop.mp3")
@@ -129,6 +157,7 @@ export function applyAmbient(on = true) {
 // A stadium roar made only of crowd-like noise (no synth tones): voices gliding
 // upward, a low rumble, scattered shouts and applause
 export function roar(strength: number) {
+  if (playCue("goal", 0.5 + 0.5 * strength)) return;
   const c = ac();
   if (!c || live.muted) return;
   const t = c.currentTime;
@@ -222,6 +251,7 @@ export const sfx = {
   post() { tone(1300, 0.5, "sine", 0.25, 1100); tone(2600, 0.3, "sine", 0.1); noise(0.05, 0.3, "bandpass", 3000); },
   // Disappointment: a deep, heavy groan from the crowd over a low falling drone and a thud
   sad() {
+    if (playCue("miss", 0.9)) return;
     const c = ac();
     if (!c || live.muted) return;
     const t = c.currentTime;

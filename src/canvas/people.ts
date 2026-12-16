@@ -155,14 +155,8 @@ export function drawKeeper(
   ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.ellipse(0, -43, 9.5, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = hair;
-  if (style === "long") { // locks falling on both sides of the face
-    ctx.beginPath(); ctx.roundRect(-11, -48, 4.5, 20, 2.2); ctx.roundRect(6.5, -48, 4.5, 20, 2.2); ctx.fill();
-  }
   if (style === "buzz") { ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.ellipse(0, -46, 10, 8, 0, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1; }
-  else if (style !== "bald") {
-    ctx.beginPath(); ctx.ellipse(0, -46, 10, 9, 0, Math.PI, 0); ctx.fill();
-    if (style === "quiff") { ctx.beginPath(); ctx.ellipse(1, -54, 7, 5, -0.2, 0, Math.PI * 2); ctx.fill(); }
-  }
+  else { ctx.beginPath(); ctx.ellipse(0, -46, 10, 9, 0, Math.PI, 0); ctx.fill(); }
   ctx.fillStyle = "#1f2937";
   ctx.beginPath(); ctx.arc(-3.5, -41.5, 1.3, 0, Math.PI * 2); ctx.arc(3.5, -41.5, 1.3, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = hair;

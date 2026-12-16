@@ -4,7 +4,7 @@
 export type Msg =
   | { t: "hello"; team: string; name?: string }
   | { t: "dive"; k: number; i: number }
-  | { t: "shot"; k: number; tx: number; ty: number; power: number; curve: number; flight: number; outcome: string; i: number }
+  | { t: "shot"; k: number; tx: number; ty: number; power: number; curve: number; flight: number; chip?: boolean; outcome: string; i: number }
   | { t: "rematch" }
   | { t: "team"; team: string }
   | { t: "bye" };
