@@ -132,9 +132,13 @@ export function drawKeeper(
   const bob = Math.sin(now / 160) * 3 * (1 - raise);
   for (const side of [-1, 1]) {
     // on a high dive either hand can be the one that reaches the ball
-    const top = (kind === "high" || kind === "low") && otherHand ? side === -up && up !== 0 : side === up;
+    const top = kind === "high" && otherHand ? side === -up && up !== 0 : side === up;
     let tx: number, ty: number;
-    if (kind === "low") { tx = top ? side * 6 : side * 24; ty = top ? -88 : -46; }     // one-handed stretch: one arm reaches, the other bends in
+    if (kind === "low") {
+      // low dive: either both arms stretch out, or only the arm nearest the floor reaches (the other bends in)
+      const reach = !otherHand || (side === -up && up !== 0);
+      tx = reach ? side * 6 : side * 24; ty = reach ? (side === up ? -86 : -80) : -46;
+    }
     else if (kind === "high") { tx = top ? side * 5 : side * 22; ty = top ? -92 : -52; } // one arm reaching, one bent
     else if (kind === "jump") { tx = side * 15; ty = -88; }                          // star jump
     else { tx = side * 38; ty = -30; }                                               // arms wide
