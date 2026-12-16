@@ -2,10 +2,11 @@ import { DIVES } from "../game/config";
 import { GOAL, H, KICK_MS, RESULT_MS, RUNUP_MS, SAVE_MS, SPOT, TOP, W, CH } from "../game/constants";
 import { diveProgress, keeperPose, nearestDive, powerAt } from "../game/engine";
 import { clamp, lerp } from "../game/math";
-import { GK_IDX, numberOn, pickKeeperKit, seededRandom } from "../game/teams";
+import { GK_IDX, keeperHair, numberOn, pickKeeperKit, seededRandom } from "../game/teams";
 import type { Game, Particle, Point, Team } from "../game/types";
 import { drawBall } from "./ball";
 import { drawCel } from "./cel";
+import type { KeeperStyle } from "../game/teams";
 import { drawCountdown, drawMeter, drawReticle } from "./hud";
 import { NO_MOOD, drawKeeper, drawTaker, type Mood } from "./people";
 import { drawFrame, drawNet, drawPitch } from "./pitch";
@@ -75,7 +76,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, now: number, r: SceneRe
   else if (s.phase === "result") pose = keeperPose(s.dive, diveProgress(s.flightMs + el));
   else if (s.phase === "done") pose = keeperPose(s.dive, 1);
   else { pose.x = 400 + Math.sin(now / 220) * 8; pose.y = 195 + Math.sin(now / 300) * 2; }
-  const keeperLook = (s.turn === "you" ? other : mine).squad[GK_IDX];
+  const keeperTeam = s.turn === "you" ? other : mine;
+  const keeperLook = { ...keeperTeam.squad[GK_IDX], ...keeperHair(keeperTeam.name, keeperColor, keeperTeam.squad[GK_IDX].skin) };
   // poses are rounded to a few steps so the cel-shaded sprite can be reused from a cache
   const qRot = Math.round(pose.rot * 20) / 20, qRaise = Math.round(pose.raise * 20) / 20;
   const qNow = Math.round(now / 160 / (Math.PI / 8)) * (Math.PI / 8) * 160; // the glove bob, in 16 steps
@@ -83,8 +85,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, now: number, r: SceneRe
   // every dive picks which hand reaches for the ball
   if (s.phase === "flight" && swapFor.current !== s.t0) { swapFor.current = s.t0; swapArm.current = Math.random() < 0.5; }
   const otherHand = swapArm.current && (pose.kind === "high" || pose.kind === "low");
-  drawCel(ctx, `k|${keeperColor}|${keeperLook.skin}|${keeperLook.hair}|${qRot}|${qRaise}|${pose.kind}|${otherHand ? "L" : "R"}|${pose.raise < 0.05 ? qNow % (Math.PI * 160 * 2) : 0}`, pose.x, pose.y, 230, 220, 115, 125,
-    (c, ax, ay) => drawKeeper(c, ax, ay, qRot, qRaise, pose.kind, qNow, keeperColor, keeperLook.skin, keeperLook.hair, keeperNum, otherHand));
+  drawCel(ctx, `k|${keeperColor}|${keeperLook.skin}|${keeperLook.hair}|${keeperLook.style}|${qRot}|${qRaise}|${pose.kind}|${otherHand ? "L" : "R"}|${pose.raise < 0.05 ? qNow % (Math.PI * 160 * 2) : 0}`, pose.x, pose.y, 230, 220, 115, 125,
+    (c, ax, ay) => drawKeeper(c, ax, ay, qRot, qRaise, pose.kind, qNow, keeperColor, keeperLook.skin, keeperLook.hair, keeperNum, otherHand, keeperLook.style as KeeperStyle));
   drawFrame(ctx);
 
   // taker

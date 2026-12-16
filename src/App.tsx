@@ -13,6 +13,7 @@ import { CurveBar } from "./components/CurveBar";
 import { GameHud } from "./components/GameHud";
 import { Icon } from "./components/Icon";
 import { TopBar } from "./components/TopBar";
+import { useFitStage } from "./useFitStage";
 import { Lobby } from "./components/Lobby";
 import { MenuScreen } from "./components/MenuScreen";
 import { TeamPicker } from "./components/TeamPicker";
@@ -73,6 +74,8 @@ export default function App() {
   const [installEvt, setInstallEvt] = useState<InstallEvent | null>(null);
   const cup = useRef<{ round: number; opps: Team[] }>({ round: 0, opps: [] });
   const doneAt = useRef(0); // when the match ended, so the shooter's pose can ease from "miss" to "slumped"
+  const pageRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const lastGk = useRef<string[]>([]); // goalkeeper colours of the previous match, so the next one differs
   const trail = useRef<{ x: number; y: number; r: number }[]>([]);
 
@@ -879,8 +882,10 @@ export default function App() {
       primary = { label: mode === "worldcup" ? t("newTournament") : mode === "vs" && !finish.win ? t("rematch") : t("playAgain"), onClick: () => startGame() };
     }
   }
+  useFitStage(screen === "game" && !finish && !pass, pageRef, stageRef);
+
   return (
-    <main className="game">
+    <main className="game" ref={pageRef}>
       {lobby && (
         <Lobby
           lobby={lobby}
@@ -925,7 +930,7 @@ export default function App() {
         <TopBar vib={vib} mute={mute} canVibrate={canVibrate} onMenu={() => { if (mode === "online") closeRoom(); setPass(null); setScreen("menu"); }} onHelp={() => setHelp("menu")} onVib={toggleVib} onMute={toggleMute} />
         <GameHud mode={mode} hud={hud} scores={scores} team={team} cpuTeam={g0.cpuTeam} cupRound={cup.current.round} p1={p1} p2={p2} myName={names[0].trim()} friendName={friendName} />
 
-        <div className={`stage ${tip ? "tipping" : ""}`}>
+        <div className={`stage ${tip ? "tipping" : ""}`} ref={stageRef}>
           <canvas
             ref={canvasRef}
             onPointerMove={onMove}

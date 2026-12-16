@@ -1,5 +1,6 @@
 import { SLEEVE } from "../game/constants";
 import { lerp } from "../game/math";
+import type { KeeperStyle } from "../game/teams";
 import type { DiveKind, Player, Team } from "../game/types";
 
 /* ----- people: flat colours with a clean dark outline ----- */
@@ -78,7 +79,7 @@ export function drawGlove(ctx: CanvasRenderingContext2D, x: number, y: number, a
 
 export function drawKeeper(
   ctx: CanvasRenderingContext2D, x: number, y: number, rot: number, raise: number, kind: DiveKind, now: number,
-  color: string, skin: string, hair: string, num = "#1f2937", otherHand = false,
+  color: string, skin: string, hair: string, num = "#1f2937", otherHand = false, style: KeeperStyle = "short",
 ) {
   ctx.save();
   ctx.translate(x, y);
@@ -140,7 +141,7 @@ export function drawKeeper(
       tx = reach ? side * 6 : side * 24; ty = reach ? (side === up ? -86 : -80) : -46;
     }
     else if (kind === "high") { tx = top ? side * 5 : side * 22; ty = top ? -92 : -52; } // one arm reaching, one bent
-    else if (kind === "jump") { tx = side * 15; ty = -88; }                          // star jump
+    else if (kind === "jump") { tx = side * 13; ty = -54; }                          // star jump (hands stay under the bar)
     else { tx = side * 38; ty = -30; }                                               // arms wide
     const gx = lerp(side * 32, tx, raise);
     const gy = lerp(-4 + bob, ty, raise);
@@ -154,7 +155,14 @@ export function drawKeeper(
   ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.ellipse(0, -43, 9.5, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = hair;
-  ctx.beginPath(); ctx.ellipse(0, -46, 10, 9, 0, Math.PI, 0); ctx.fill();
+  if (style === "long") { // locks falling on both sides of the face
+    ctx.beginPath(); ctx.roundRect(-11, -48, 4.5, 20, 2.2); ctx.roundRect(6.5, -48, 4.5, 20, 2.2); ctx.fill();
+  }
+  if (style === "buzz") { ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.ellipse(0, -46, 10, 8, 0, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1; }
+  else if (style !== "bald") {
+    ctx.beginPath(); ctx.ellipse(0, -46, 10, 9, 0, Math.PI, 0); ctx.fill();
+    if (style === "quiff") { ctx.beginPath(); ctx.ellipse(1, -54, 7, 5, -0.2, 0, Math.PI * 2); ctx.fill(); }
+  }
   ctx.fillStyle = "#1f2937";
   ctx.beginPath(); ctx.arc(-3.5, -41.5, 1.3, 0, Math.PI * 2); ctx.arc(3.5, -41.5, 1.3, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = hair;

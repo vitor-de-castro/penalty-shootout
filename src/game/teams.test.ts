@@ -44,6 +44,14 @@ describe("kits never clash", () => {
     }
   });
 
+  it("uses the classic second kits", () => {
+    const get = (n: string) => TEAMS.find((x) => x.name === n)!;
+    expect(awayKit(get("Brazil"), get("Colombia")).shirt).toBe("#1d4ed8");   // the blue and white
+    expect(awayKit(get("Germany"), get("England")).shirt).toBe("#15803d");    // green
+    expect(awayKit(get("Portugal"), get("Spain")).shirt).toBe("#f8fafc");     // white, blue shorts
+    expect(awayKit(get("Portugal"), get("Spain")).shorts).toBe("#1e3a8a");
+  });
+
   it("dresses the keeper differently from the shooter", () => {
     for (const a of TEAMS) {
       for (const b of TEAMS) {

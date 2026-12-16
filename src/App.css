@@ -413,6 +413,12 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 
 /* the thin outline of the selected card breathes with a warm glow (opacity only, so it is cheap) */
 .slide.on { position: relative; }
-.slide.on::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid #fff7c2; box-shadow: 0 0 14px 3px rgba(253,224,71,.85), inset 0 0 10px rgba(253,224,71,.45); pointer-events: none; animation: outlineGlow 3.8s ease-in-out infinite; }
+.slide.on::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #fff7c2; box-shadow: 0 0 9px 2px rgba(253,224,71,.8), inset 0 0 7px rgba(253,224,71,.4); pointer-events: none; animation: outlineGlow 3.8s ease-in-out infinite; }
 @keyframes outlineGlow { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .slide.on::after { animation: none; opacity: .8; } }
+
+/* during play the page itself must never scroll or bounce (the pitch is shrunk to fit, see useFitStage) */
+html.playing, html.playing body { overflow: hidden; overscroll-behavior: none; }
+html { overscroll-behavior-y: none; }
+.stage { margin-left: auto; margin-right: auto; }
+@media (max-height: 700px) { .game { padding: 4px 8px 6px; } .hud { margin-bottom: 4px; } }

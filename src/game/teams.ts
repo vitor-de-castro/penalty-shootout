@@ -179,14 +179,53 @@ export function keeperKit(def: Team, att: Team): string {
   return best;
 }
 
-// If two outfield shirts look alike, the computer team plays in an away kit
+// Each nation's classic second kit (used when the usual one clashes with the opponent's)
+const CLASSIC_AWAY: Record<string, Partial<Team>> = {
+  Brazil: { shirt: "#1d4ed8", shorts: "#f8fafc", socks: "#1d4ed8", num: "#f8fafc" },       // the blue and white
+  Germany: { shirt: "#15803d", shorts: "#f8fafc", socks: "#15803d", num: "#f8fafc" },      // green
+  Portugal: { shirt: "#f8fafc", shorts: "#1e3a8a", socks: "#f8fafc", num: "#1e3a8a" },     // white, blue shorts
+  France: { shirt: "#f8fafc", shorts: "#1e3a8a", socks: "#f8fafc", num: "#1e3a8a" },
+  Argentina: { shirt: "#1e3a8a", shorts: "#1e3a8a", socks: "#1e3a8a", num: "#7dd3fc" },
+  England: { shirt: "#dc2626", shorts: "#f8fafc", socks: "#dc2626", num: "#f8fafc" },
+  Netherlands: { shirt: "#1d4ed8", shorts: "#1d4ed8", socks: "#1d4ed8", num: "#f97316" },
+  Spain: { shirt: "#f8fafc", shorts: "#1e3a8a", socks: "#f8fafc", num: "#dc2626" },
+  Italy: { shirt: "#f8fafc", shorts: "#f8fafc", socks: "#f8fafc", num: "#1d4ed8" },
+  Japan: { shirt: "#f8fafc", shorts: "#1e3a8a", socks: "#f8fafc", num: "#1e3a8a" },
+  Morocco: { shirt: "#f8fafc", shorts: "#15803d", socks: "#f8fafc", num: "#c1272d" },
+  Mexico: { shirt: "#f8fafc", shorts: "#15803d", socks: "#f8fafc", num: "#15803d" },
+  Senegal: { shirt: "#15803d", shorts: "#15803d", socks: "#15803d", num: "#facc15" },
+  Uruguay: { shirt: "#f8fafc", shorts: "#111827", socks: "#111827", num: "#60b5e8" },
+  Croatia: { shirt: "#1e3a8a", shorts: "#1e3a8a", socks: "#1e3a8a", num: "#f8fafc" },
+  Colombia: { shirt: "#1d4ed8", shorts: "#1e3a8a", socks: "#1d4ed8", num: "#facc15" },
+};
+
+// If two outfield shirts look alike, the computer team plays in an away kit: its classic one if that
+// is clearly different, otherwise plain white or black
 export function awayKit(t: Team, vs: Team): Team {
-  if (colourDist(t.shirt, vs.shirt) >= 105) return t;
+  const clash = (shirt: string) => Math.min(colourDist(shirt, vs.shirt), colourDist(shirt, vs.stripe ?? vs.check ?? vs.shirt));
+  if (clash(t.shirt) >= 105) return t;
+  const plain = { stripe: undefined, check: undefined } as const;
   const away: Team[] = [
-    { ...t, stripe: undefined, check: undefined, shirt: "#f8fafc", shorts: t.shirt, socks: t.shirt, num: "#111827" },
-    { ...t, stripe: undefined, check: undefined, shirt: "#111827", shorts: "#f8fafc", socks: "#111827", num: "#f8fafc" },
+    ...(CLASSIC_AWAY[t.name] ? [{ ...t, ...plain, ...CLASSIC_AWAY[t.name] } as Team] : []),
+    { ...t, ...plain, shirt: "#f8fafc", shorts: t.shirt, socks: t.shirt, num: "#111827" },
+    { ...t, ...plain, shirt: "#111827", shorts: "#f8fafc", socks: "#111827", num: "#f8fafc" },
   ];
-  return away.find((a) => colourDist(a.shirt, vs.shirt) >= 130) ?? away[1];
+  return away.find((a) => clash(a.shirt) >= 130) ?? away.reduce((a, b) => (clash(b.shirt) > clash(a.shirt) ? b : a));
+}
+
+/** Goalkeepers get a different hair colour and cut every match (the same on both phones online). */
+export type KeeperStyle = "short" | "buzz" | "long" | "bald" | "quiff";
+const hairMemo = new Map<string, { hair: string; style: KeeperStyle }>();
+export function keeperHair(team: string, color: string, skin: string): { hair: string; style: KeeperStyle } {
+  const key = `${team}|${color}|${skin}`;
+  const hit = hairMemo.get(key);
+  if (hit) return hit;
+  const rnd = seededRandom(`${team}|${color}|hair`);
+  const hairs = isDark(skin) ? [HAIR.black] : skin === SK.fair || skin === SK.light ? Object.values(HAIR) : [HAIR.black, HAIR.dark, HAIR.brown];
+  const styles: KeeperStyle[] = ["short", "buzz", "long", "bald", "quiff"];
+  const look = { hair: hairs[Math.floor(rnd() * hairs.length)], style: styles[Math.floor(rnd() * styles.length)] };
+  hairMemo.set(key, look);
+  return look;
 }
 
 /** A small seeded random generator, so both phones of an online match make the same "random" choices. */
