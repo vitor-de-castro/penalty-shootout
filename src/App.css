@@ -430,3 +430,7 @@ html { overscroll-behavior-y: none; }
 .curve .panpill:disabled { opacity: .45; cursor: default; }
 
 @media (max-height: 700px) { .curve { margin-top: 6px; } .keepertype { margin-top: 4px; } .hint { min-height: 0; margin: 6px 0 2px; } .roundbar { margin: 0; } }
+
+.tipline { display: flex; gap: 6px; align-items: flex-start; justify-content: center; max-width: 420px; margin: 10px auto 0; font-size: .85rem; line-height: 1.35; min-height: 4.1em; opacity: .8; text-align: left; }
+.tipline svg { flex: none; margin-top: 2px; color: #fde047; }
+@media (max-height: 700px) { .tipline { min-height: 2.7em; margin-top: 4px; } }

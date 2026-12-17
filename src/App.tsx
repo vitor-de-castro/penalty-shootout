@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { track } from "./analytics";
 import { music } from "./audio/music";
-import { ac, applyAmbient, hasAmbient, roar, sfx } from "./audio/sound";
+import { ac, applyAmbient, hasAmbient, roar, roarSoft, sfx } from "./audio/sound";
 import { clearCel } from "./canvas/cel";
 import { resetLayers } from "./canvas/pitch";
 import { drawScene, type SceneRefs } from "./canvas/scene";
@@ -18,7 +18,7 @@ import { useFitStage } from "./useFitStage";
 import { Lobby } from "./components/Lobby";
 import { MenuScreen } from "./components/MenuScreen";
 import { TeamPicker } from "./components/TeamPicker";
-import { CPU_AIMS, DIFFS, DIVES, KEEPERS, MODES, ROUND_COUNT } from "./game/config";
+import { CPU_AIMS, DIFFS, DIVES, KEEPERS, MODES, ROUND_COUNT, TIP_COUNT } from "./game/config";
 import { CH, GOAL, RESULT_MS, RUNUP_MS, SAVE_MS, SPOT, TOP, TOTAL_SHOTS, W } from "./game/constants";
 import { diveProgress, keeperPose, nearestDive, newGame, powerAt, versus } from "./game/engine";
 import { buzz } from "./game/haptics";
@@ -27,7 +27,7 @@ import { clamp, lerp, shuffle } from "./game/math";
 import { isShootoutOver, takerIndex } from "./game/rules";
 import { load, loadScores, store } from "./game/storage";
 import { TEAMS, awayKit } from "./game/teams";
-import { roundName, t, teamName, useLang, type Key } from "./i18n";
+import { roundName, t, teamName, tipText, useLang, type Key } from "./i18n";
 import type { Banner, DiffId, Dive, Finish, Game, Hud, InstallEvent, Mode, Outcome, Particle, Phase, Point, Scores, Team } from "./game/types";
 import { cleanCode, hostRoom, joinRoom, newCode, type Msg, type Room } from "./online";
 
@@ -247,7 +247,8 @@ export default function App() {
       : o === "missed" ? [250] : [80, 70, 80],
     );
     if (good) roar(mine && o === "goal" ? 1 : 0.55);
-    else if (mine) sfx.sad(); // only your own failed kicks get the groan, not a goal you concede
+    else if (mine) sfx.sad();
+    else if (o === "goal") roarSoft(); // the opponent scores: a quiet crowd, no groan
     if (good) { s.cheerT = now; s.cheerPower = mine && o === "goal" ? 1 : 0.5; }
     if (mine && o === "goal") { spawnConfetti(); sfx.jingle(); }
     if (!mine && o === "saved") sfx.saveJingle();
@@ -882,13 +883,6 @@ export default function App() {
 
   const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   const g0 = g.current;
-  const inResult = ui === "result" || ui === "done";
-  const taken = g0.turn === "you" ? hud.yourHist.length : hud.cpuHist.length;
-  const kickLabel =
-    versus(mode) ? `${t("roundN", { n: inResult ? taken : taken + 1 })} · ${mode === "local" ? (g0.turn === "you" ? p1 : p2) : g0.turn === "you" ? t("yourKick") : t("theirKick")}`
-    : mode === "survival" ? t("shotN", { n: inResult ? taken : taken + 1 })
-    : t("shotOf", { n: Math.min(hud.yourHist.length + 1, TOTAL_SHOTS), t: TOTAL_SHOTS });
-  const taker = `#${(g0.turn === "you" ? team : g0.cpuTeam).squad[g0.takerIdx].n}`;
   const hint =
     ui === "aim" ? (pan ? t("hAimPan") : t(coarse ? "hAimTouch" : "hAimMouse"))
     : ui === "power" ? t(coarse ? "hPowerTouch" : "hPowerMouse")
@@ -998,7 +992,8 @@ export default function App() {
         <CurveBar curve={pan ? null : curve} panenka={pan} onChoose={chooseCurve} onPanenka={togglePanenka} canChip={ui === "aim" || ui === "power"} />
 
         {vibMsg && <p className="vibmsg" role="status">{vibMsg}</p>}
-        <p className="hint">{!finish ? `${kickLabel} (${taker})${hint ? `: ${hint}` : ""}` : ""}</p>
+        <p className="hint">{!finish && (ui === "save" || ui === "wait") ? hint : ""}</p>
+        <p className="tipline"><Icon name="zap" size={14} /> {tipText(hud.yourHist.length % TIP_COUNT)}</p>
 
         <p className="keepertype">{versus(mode) && keeperLabel && <><Icon name="shield" size={14} /> {t("keeperIs", { s: keeperLabel })}</>}</p>
       </div>

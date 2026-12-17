@@ -156,6 +156,11 @@ export function applyAmbient(on = true) {
 
 // A stadium roar made only of crowd-like noise (no synth tones): voices gliding
 // upward, a low rumble, scattered shouts and applause
+/** The opponent scores: the same crowd, but much quieter. */
+export function roarSoft() {
+  if (!playCue("goal", 0.28)) roar(0.2);
+}
+
 export function roar(strength: number) {
   if (playCue("goal", 0.5 + 0.5 * strength)) return;
   const c = ac();
