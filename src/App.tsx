@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { track } from "./analytics";
 import { music } from "./audio/music";
@@ -909,6 +909,8 @@ export default function App() {
     }
   }
   useFitStage(screen === "game" && !finish && !pass, pageRef);
+  // every new screen (game start, pass screen, result) opens at the top of the page, never halfway down where the menu was scrolled
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [screen, !!finish, !!pass]);
 
   return (
     <main className="game" ref={pageRef}>
