@@ -1,5 +1,5 @@
 import { DIVES } from "../game/config";
-import { GOAL, H, KICK_MS, RESULT_MS, RUNUP_MS, SAVE_MS, SPOT, TOP, W, CH } from "../game/constants";
+import { CHIP_LAG, GOAL, H, KICK_MS, RESULT_MS, RUNUP_MS, SAVE_MS, SPOT, TOP, W, CH } from "../game/constants";
 import { diveProgress, keeperPose, nearestDive, powerAt } from "../game/engine";
 import { clamp, lerp } from "../game/math";
 import { GK_IDX, keeperHair, numberOn, pickKeeperKit, seededRandom } from "../game/teams";
@@ -72,8 +72,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, now: number, r: SceneRe
 
   // keeper
   let pose: ReturnType<typeof keeperPose> = { x: 400, y: 195, rot: 0, raise: 0, kind: "stay" };
-  if (s.phase === "flight") pose = keeperPose(s.dive, diveProgress(el));
-  else if (s.phase === "result") pose = keeperPose(s.dive, diveProgress(s.flightMs + el));
+  if (s.phase === "flight") pose = keeperPose(s.dive, diveProgress(el - (s.chip ? CHIP_LAG : 0)));
+  else if (s.phase === "result") pose = keeperPose(s.dive, diveProgress(s.flightMs + el - (s.chip ? CHIP_LAG : 0)));
   else if (s.phase === "done") pose = keeperPose(s.dive, 1);
   else { pose.x = 400 + Math.sin(now / 220) * 8; pose.y = 195 + Math.sin(now / 300) * 2; }
   const keeperTeam = s.turn === "you" ? other : mine;

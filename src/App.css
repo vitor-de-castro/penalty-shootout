@@ -423,7 +423,14 @@ html { overscroll-behavior-y: none; }
 .stage { margin-left: auto; margin-right: auto; }
 @media (max-height: 700px) { .game { padding: 4px 8px 6px; } .hud { margin-bottom: 4px; } }
 
-/* Panenka: a small pill centred under the "No curve" button */
-.panpill { display: block; margin: 6px auto 0; min-width: 128px; padding: 6px 18px; border-radius: 10px; border: 1.5px dashed #fde047; background: rgba(253,224,71,.07); color: #fde047; font: 600 .82rem Inter, system-ui, sans-serif; cursor: pointer; }
-.panpill.on { border-style: solid; background: linear-gradient(180deg, #fef08a, #facc15); color: #3b2a02; box-shadow: 0 0 9px rgba(253,224,71,.55); }
-.panpill:disabled { opacity: .45; cursor: default; }
+/* Panenka: sits right under "No curve" and is exactly as wide as it */
+.curve { align-items: flex-start; }
+.curvemid { display: flex; flex-direction: column; gap: 6px; }
+.curve .curvemid button { width: 100%; }
+.curve .panpill { padding: 7px 14px; border-radius: 8px; border: 1.5px dashed #fde047; background: rgba(253,224,71,.07); color: #fde047; font-size: .85rem; font-weight: 600; }
+.curve .panpill.on { border-style: solid; background: linear-gradient(180deg, #fef08a, #facc15); color: #3b2a02; box-shadow: 0 0 9px rgba(253,224,71,.55); }
+.curve .panpill:disabled { opacity: .45; cursor: default; }
+
+/* the scoreboard is always as tall as the tallest one (World Cup), so the pitch is the same size in every mode */
+.hud { min-height: 78px; align-content: center; }
+@media (max-width: 640px) { .hud { min-height: 76px; } }

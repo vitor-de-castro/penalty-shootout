@@ -82,7 +82,7 @@ export const pt: Record<Key, string> = {
   tipTouch: "Toca no campo para apontar e toca outra vez para rematar",
   panenka: "Panenka",
   panenkaGoal: "PANENKA!",
-  hAimPan: "pica a bola ao meio: sem barra, mas o guarda-redes pode ficar!",
+  hAimPan: "pica a bola: sem barra, um remate lento que o guarda-redes pode ler!",
   curveGroup: "Curva do remate",
   swerveL: "Curva à esquerda",
   swerveR: "Curva à direita",

@@ -13,6 +13,7 @@ import { CurveBar } from "./components/CurveBar";
 import { GameHud } from "./components/GameHud";
 import { Icon } from "./components/Icon";
 import { TopBar } from "./components/TopBar";
+import { CHIP_LAG } from "./game/constants";
 import { useFitStage } from "./useFitStage";
 import { Lobby } from "./components/Lobby";
 import { MenuScreen } from "./components/MenuScreen";
@@ -385,12 +386,12 @@ export default function App() {
     s.target = t;
     s.power = power;
     s.shotCurve = shotCurve;
-    s.flightMs = chip ? 1250 : lerp(950, 470, power);
+    s.flightMs = chip ? 950 : lerp(950, 470, power);
     s.panenka = false;
     setPan(false);
     s.dive = dive;
 
-    const kp = keeperPose(dive, diveProgress(s.flightMs));
+    const kp = keeperPose(dive, diveProgress(s.flightMs - (chip ? CHIP_LAG : 0)));
     const topCorner = t.y < GOAL.y + GOAL.h * 0.34 && (t.x < GOAL.x + GOAL.w * 0.2 || t.x > GOAL.x + GOAL.w * 0.8);
     const bonus = (power < 0.45 ? 1.25 : 1) * (topCorner ? 1.18 : 1); // weak shots and top corners get reached more
     const skill = s.turn === "you" ? (live.cfg.reach + (s.mode === "worldcup" ? cup.current.round * 0.02 : 0)) * live.keeperStyle.reachMul : 2 - live.cfg.reach;
@@ -655,7 +656,7 @@ export default function App() {
     // the keeper watches the top corners more closely, because they are the classic spot
     const cornerRead = Math.min(0.7, 0.2 + live.cfg.read);
     const readChance = Math.min(0.85, (corner ? Math.max(base, cornerRead) * (s.curve !== 0 ? 0.6 : 1) : s.curve !== 0 ? base * 0.25 : base) * live.keeperStyle.readMul);
-    // against a Panenka the keeper has to guess: about 3 times in 10 he waits in the middle
+    // against a Panenka the keeper has to guess: about 3 times in 10 he waits in the middle, otherwise he picks a side
     const sides = DIVES.filter((d) => Math.abs(d.x - SPOT.x) > 40);
     const centre = DIVES.filter((d) => Math.abs(d.x - SPOT.x) <= 40);
     const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
@@ -687,7 +688,7 @@ export default function App() {
   function lockAim(t: Point) {
     const s = g.current;
     s.chip = s.panenka;
-    if (s.chip) t = { x: clamp(t.x, GOAL.x + GOAL.w * 0.36, GOAL.x + GOAL.w * 0.64), y: clamp(t.y, GOAL.y + 30, GOAL.y + 80) }; // always down the middle
+    if (s.chip) t = { x: clamp(t.x, GOAL.x + 24, GOAL.x + GOAL.w - 24), y: clamp(t.y, GOAL.y + 24, GOAL.y + 120) }; // a soft chip, kept inside the goal
     s.hover = t;
     s.locked = t;
     s.phase = "power";
@@ -993,7 +994,7 @@ export default function App() {
         {vibMsg && <p className="vibmsg" role="status">{vibMsg}</p>}
         <p className="hint">{!finish ? `${kickLabel} (${taker})${hint ? `: ${hint}` : ""}` : ""}</p>
 
-        {versus(mode) && <p className="keepertype">{keeperLabel && <><Icon name="shield" size={14} /> {t("keeperIs", { s: keeperLabel })}</>}</p>}
+        <p className="keepertype">{versus(mode) && keeperLabel && <><Icon name="shield" size={14} /> {t("keeperIs", { s: keeperLabel })}</>}</p>
         <p className="tipline"><Icon name="zap" size={14} /> {tipText(hud.yourHist.length % TIP_COUNT)}</p>
       </div>
     </main>

@@ -14,13 +14,13 @@ export function CurveBar({ curve, panenka, canChip, onChoose, onPanenka }: Props
   return (
     <>
       <div className="curve" role="group" aria-label={t("curveGroup")}>
-        {([-1, 0, 1] as const).map((c) => (
-          <button key={c} className={curve === c ? "on" : ""} onClick={() => onChoose(c)}>
-            {c === -1 ? <><Icon name="corner-up-right" size={16} /> {t("swerveL")}</> : c === 1 ? <>{t("swerveR")} <Icon name="corner-up-left" size={16} /></> : t("straight")}
-          </button>
-        ))}
+        <button className={curve === -1 ? "on" : ""} onClick={() => onChoose(-1)}><Icon name="corner-up-right" size={16} /> {t("swerveL")}</button>
+        <div className="curvemid">
+          <button className={curve === 0 ? "on" : ""} onClick={() => onChoose(0)}>{t("straight")}</button>
+          <button className={`panpill ${panenka ? "on" : ""}`} onClick={onPanenka} disabled={!canChip && !panenka} aria-pressed={panenka}>{t("panenka")}</button>
+        </div>
+        <button className={curve === 1 ? "on" : ""} onClick={() => onChoose(1)}>{t("swerveR")} <Icon name="corner-up-left" size={16} /></button>
       </div>
-      <button className={`panpill ${panenka ? "on" : ""}`} onClick={onPanenka} disabled={!canChip && !panenka} aria-pressed={panenka}>{t("panenka")}</button>
     </>
   );
 }

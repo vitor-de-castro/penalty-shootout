@@ -82,7 +82,7 @@ export const fr: Record<Key, string> = {
   tipTouch: "Touche le terrain pour viser, puis touche à nouveau pour tirer",
   panenka: "Panenka",
   panenkaGoal: "PANENKA !",
-  hAimPan: "pique-la au centre : pas de jauge, mais le gardien peut rester !",
+  hAimPan: "pique-la : pas de jauge, un tir lent que le gardien peut lire !",
   curveGroup: "Courbe du tir",
   swerveL: "Courbe à gauche",
   swerveR: "Courbe à droite",

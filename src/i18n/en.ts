@@ -84,7 +84,7 @@ export const en = {
   tipTouch: "Touch the pitch to aim, then touch again to shoot",
   panenka: "Panenka",
   panenkaGoal: "PANENKA!",
-  hAimPan: "chip it down the middle: no meter, but the keeper may stay!",
+  hAimPan: "chip it: no meter, a slow shot the keeper can read!",
   curveGroup: "Shot curve",
   swerveL: "Curve left",
   swerveR: "Curve right",

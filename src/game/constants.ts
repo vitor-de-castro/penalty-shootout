@@ -15,3 +15,4 @@ export const DIVE_MS = 520;
 export const POWER_PERIOD = 780; // ms for the meter to go 0 -> 1 (normal difficulty)
 export const SAVE_MS = 3000; // time you get to pick a dive when you are the keeper
 export const SLEEVE = 0.55; // 1 = long sleeves
+export const CHIP_LAG = 220; // the keeper reacts later to a slow Panenka, so he is not hanging in the air waiting for the ball
