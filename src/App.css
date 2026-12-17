@@ -434,3 +434,7 @@ html { overscroll-behavior-y: none; }
 .tipline { display: flex; gap: 6px; align-items: flex-start; justify-content: center; max-width: 420px; margin: 10px auto 0; font-size: .85rem; line-height: 1.35; min-height: 4.1em; opacity: .8; text-align: left; }
 .tipline svg { flex: none; margin-top: 2px; color: #fde047; }
 @media (max-height: 700px) { .tipline { min-height: 2.7em; margin-top: 4px; } }
+
+/* spacing under the buttons: a little more air on phones, less empty space on desktop */
+@media (max-width: 640px) and (min-height: 701px) { .hint { margin-top: 18px; } .keepertype { margin-top: 14px; } .tipline { margin-top: 14px; } }
+@media (min-width: 900px) and (hover: hover) { .hint { min-height: 1.5em; margin-top: 8px; } .keepertype { margin-top: 6px; } .tipline { margin-top: 6px; min-height: 2.8em; } }

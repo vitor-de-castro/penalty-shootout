@@ -158,7 +158,7 @@ export function applyAmbient(on = true) {
 // upward, a low rumble, scattered shouts and applause
 /** The opponent scores: the same crowd, but much quieter. */
 export function roarSoft() {
-  if (!playCue("goal", 0.28)) roar(0.2);
+  if (!playCue("goal", 0.42)) roar(0.3);
 }
 
 export function roar(strength: number) {
