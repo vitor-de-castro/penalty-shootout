@@ -384,7 +384,7 @@ export const sfx = {
   // `shootout` is true when a versus match is lost: that gets the sad tune, nothing else does
   end(win: boolean, shootout = false) {
     sfx.whistle();
-    if (win) { roar(1); sfx.fanfare(); } else if (shootout) sfx.defeat(); else sfx.sad();
+    if (win) { roar(1); sfx.fanfare(); } else if (shootout) sfx.defeat(); // (a failed survival run already got the groan on its last kick)
   },
 };
 

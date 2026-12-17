@@ -18,7 +18,7 @@ import { useFitStage } from "./useFitStage";
 import { Lobby } from "./components/Lobby";
 import { MenuScreen } from "./components/MenuScreen";
 import { TeamPicker } from "./components/TeamPicker";
-import { CPU_AIMS, DIFFS, DIVES, KEEPERS, MODES, ROUND_COUNT, TIP_COUNT } from "./game/config";
+import { CPU_AIMS, DIFFS, DIVES, KEEPERS, MODES, ROUND_COUNT } from "./game/config";
 import { CH, GOAL, RESULT_MS, RUNUP_MS, SAVE_MS, SPOT, TOP, TOTAL_SHOTS, W } from "./game/constants";
 import { diveProgress, keeperPose, nearestDive, newGame, powerAt, versus } from "./game/engine";
 import { buzz } from "./game/haptics";
@@ -27,7 +27,7 @@ import { clamp, lerp, shuffle } from "./game/math";
 import { isShootoutOver, takerIndex } from "./game/rules";
 import { load, loadScores, store } from "./game/storage";
 import { TEAMS, awayKit } from "./game/teams";
-import { roundName, t, teamName, tipText, useLang, type Key } from "./i18n";
+import { roundName, t, teamName, useLang, type Key } from "./i18n";
 import type { Banner, DiffId, Dive, Finish, Game, Hud, InstallEvent, Mode, Outcome, Particle, Phase, Point, Scores, Team } from "./game/types";
 import { cleanCode, hostRoom, joinRoom, newCode, type Msg, type Room } from "./online";
 
@@ -246,7 +246,8 @@ export default function App() {
       : o === "saved" ? (mine ? [300] : [100, 60, 250])
       : o === "missed" ? [250] : [80, 70, 80],
     );
-    if (good) roar(mine && o === "goal" ? 1 : 0.55); else sfx.sad();
+    if (good) roar(mine && o === "goal" ? 1 : 0.55);
+    else if (mine) sfx.sad(); // only your own failed kicks get the groan, not a goal you concede
     if (good) { s.cheerT = now; s.cheerPower = mine && o === "goal" ? 1 : 0.5; }
     if (mine && o === "goal") { spawnConfetti(); sfx.jingle(); }
     if (!mine && o === "saved") sfx.saveJingle();
@@ -392,7 +393,7 @@ export default function App() {
 
     const kp = keeperPose(dive, diveProgress(s.flightMs - (chip ? CHIP_LAG : 0)));
     const topCorner = t.y < GOAL.y + GOAL.h * 0.34 && (t.x < GOAL.x + GOAL.w * 0.2 || t.x > GOAL.x + GOAL.w * 0.8);
-    const bonus = (power < 0.45 ? 1.25 : 1) * (topCorner ? 1.18 : 1); // weak shots and top corners get reached more
+    const bonus = (power < 0.45 && !chip ? 1.25 : 1) * (topCorner ? 1.18 : 1); // weak shots and top corners get reached more
     const skill = s.turn === "you" ? (live.cfg.reach + (s.mode === "worldcup" ? cup.current.round * 0.02 : 0)) * live.keeperStyle.reachMul : 2 - live.cfg.reach;
     const rx = (dive.wide ? 78 : 44) * bonus * skill;
     const ry = (dive.wide ? 40 : 60) * bonus * skill;
@@ -400,7 +401,8 @@ export default function App() {
     const hitPost = (Math.abs(t.x - GOAL.x) <= 10 || Math.abs(t.x - right) <= 10) && t.y >= GOAL.y - 10 && t.y <= GOAL.y + GOAL.h;
     const hitBar = Math.abs(t.y - GOAL.y) <= 10 && t.x >= GOAL.x - 10 && t.x <= right + 10;
     const outside = t.x < GOAL.x || t.x > right || t.y < GOAL.y;
-    const reached = ((t.x - kp.x) / rx) ** 2 + ((t.y - kp.y) / ry) ** 2 < 1;
+    const sameSide = !chip || !dive.wide || (t.x - SPOT.x) * (dive.x - SPOT.x) > 0; // a chip is only saved by a keeper who went its way
+    const reached = sameSide && ((t.x - kp.x) / rx) ** 2 + ((t.y - kp.y) / ry) ** 2 < 1;
     const nearBar = Math.abs(t.y - GOAL.y) < Math.min(Math.abs(t.x - GOAL.x), Math.abs(t.x - right));
     s.outcome = hitPost && hitBar ? (nearBar ? "bar" : "post") : hitPost ? "post" : hitBar ? "bar" : outside ? "missed" : reached ? "saved" : "goal";
 
@@ -814,6 +816,11 @@ export default function App() {
     if (s.panenka) { s.curve = 0; setCurve(0); }
     setPan(s.panenka);
     (document.activeElement as HTMLElement | null)?.blur();
+    if (s.panenka && s.phase === "power") { // the aim is already locked: chip it right there
+      s.chip = true;
+      s.locked = { x: clamp(s.locked.x, GOAL.x + 24, GOAL.x + GOAL.w - 24), y: clamp(s.locked.y, GOAL.y + 24, GOAL.y + 120) };
+      shoot(0.3);
+    }
   }
 
   function chooseCurve(c: -1 | 0 | 1) {
@@ -994,7 +1001,6 @@ export default function App() {
         <p className="hint">{!finish ? `${kickLabel} (${taker})${hint ? `: ${hint}` : ""}` : ""}</p>
 
         <p className="keepertype">{versus(mode) && keeperLabel && <><Icon name="shield" size={14} /> {t("keeperIs", { s: keeperLabel })}</>}</p>
-        <p className="tipline"><Icon name="zap" size={14} /> {tipText(hud.yourHist.length % TIP_COUNT)}</p>
       </div>
     </main>
   );
