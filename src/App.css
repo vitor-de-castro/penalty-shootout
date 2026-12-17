@@ -421,7 +421,7 @@ h1.mini { font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; 
 html.playing, html.playing body { overflow: hidden; overscroll-behavior: none; }
 html { overscroll-behavior-y: none; }
 .stage { margin-left: auto; margin-right: auto; }
-@media (max-height: 700px) { .game { padding: 4px 8px 6px; } .hud { margin-bottom: 4px; } }
+@media (max-height: 760px) { .game { padding: 4px 8px 6px; } .hud { margin-bottom: 4px; } .tipline { display: none; } }
 
 /* Panenka: sits right under "No curve" and is exactly as wide as it */
 .curve { align-items: flex-start; }
@@ -431,6 +431,4 @@ html { overscroll-behavior-y: none; }
 .curve .panpill.on { border-style: solid; background: linear-gradient(180deg, #fef08a, #facc15); color: #3b2a02; box-shadow: 0 0 9px rgba(253,224,71,.55); }
 .curve .panpill:disabled { opacity: .45; cursor: default; }
 
-/* the scoreboard is always as tall as the tallest one (World Cup), so the pitch is the same size in every mode */
-.hud { min-height: 78px; align-content: center; }
-@media (max-width: 640px) { .hud { min-height: 76px; } }
+@media (max-height: 700px) { .curve { margin-top: 6px; } .keepertype { margin-top: 4px; } .hint { min-height: 0; margin: 6px 0 2px; } .roundbar { margin: 0; } }
