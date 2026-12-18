@@ -20,9 +20,9 @@ export function useFitStage(active: boolean, page: React.RefObject<HTMLElement |
       root.style.setProperty("--tipgap", "0px");
       const base = p.offsetHeight;                      // the page with no extra air
       let slack = viewH - base - 6;
-      const hintH = slack >= 46 ? 36 : 0;               // keep the status line's space when there is room for it
+      const hintH = slack >= 34 ? 24 : 0;               // keep the status line's space when there is room for it
       slack -= hintH;
-      const tipgap = Math.max(0, Math.min(14, Math.floor(slack * 0.4)));
+      const tipgap = Math.max(0, Math.min(8, Math.floor(slack * 0.4)));
       root.style.setProperty("--hintH", px(hintH));
       root.style.setProperty("--tipgap", px(tipgap));
       root.classList.toggle("playing", base + hintH + tipgap <= viewH + 1);
