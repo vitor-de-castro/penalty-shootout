@@ -437,4 +437,5 @@ html { overscroll-behavior-y: none; }
 
 /* spacing under the buttons: a little more air on phones, less empty space on desktop */
 @media (max-width: 640px) and (min-height: 701px) { .hint { margin-top: 18px; } .keepertype { margin-top: 14px; } .tipline { margin-top: 14px; } }
+@media (max-width: 640px) and (min-height: 761px) { .tipline { margin-top: 30px; } }
 @media (min-width: 900px) and (hover: hover) { .hint { min-height: 1.5em; margin-top: 8px; } .keepertype { margin-top: 6px; } .tipline { margin-top: 6px; min-height: 2.8em; } }

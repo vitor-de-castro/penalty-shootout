@@ -5,6 +5,21 @@ import { live } from "../game/live";
 let actx: AudioContext | null = null;
 let ambient: GainNode | null = null;
 
+// Every effect goes through one bus, so "stop everything" is a single cut (the menu music has its own)
+let bus: GainNode | null = null;
+function sfxBus(c: AudioContext): GainNode {
+  if (!bus) { bus = c.createGain(); bus.connect(c.destination); }
+  return bus;
+}
+let cueSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+
+/** Silences every sound effect, the crowd murmur and any cheer still playing, immediately. */
+export function stopAllSounds() {
+  if (bus) { bus.gain.cancelScheduledValues(0); bus.gain.value = 0; bus.disconnect(); bus = null; }
+  for (const node of [crowdSrc, fallbackSrc, cueSrc?.src]) { try { node?.stop(); } catch { /* already stopped */ } }
+  crowdSrc = null; fallbackSrc = null; fallbackGain = null; ambient = null; ambientWanted = false; cueSrc = null;
+}
+
 export function ac(): AudioContext | null {
   if (!actx) {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -34,7 +49,7 @@ export function tone(freq: number, dur: number, type: OscillatorType, vol: numbe
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(vol, t + 0.02);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(gain).connect(c.destination);
+  osc.connect(gain).connect(sfxBus(c));
   osc.start(t);
   osc.stop(t + dur + 0.05);
 }
@@ -52,7 +67,7 @@ export function noise(dur: number, vol: number, filter: BiquadFilterType, freq: 
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(vol, t + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(gain).connect(c.destination);
+  src.connect(f).connect(gain).connect(sfxBus(c));
   src.start(t);
 }
 
@@ -96,12 +111,21 @@ function playCue(name: "goal" | "miss", gain: number): boolean {
   const c = ac(), buf = cues[name];
   if (!c || !buf) return false;
   if (live.muted) return true;
+  if (cueSrc) { // a new cheer or groan takes over: the previous one fades out quickly instead of masking it
+    const old = cueSrc;
+    old.gain.gain.cancelScheduledValues(c.currentTime);
+    old.gain.gain.setValueAtTime(old.gain.gain.value, c.currentTime);
+    old.gain.gain.linearRampToValueAtTime(0, c.currentTime + 0.08);
+    try { old.src.stop(c.currentTime + 0.1); } catch { /* already stopped */ }
+  }
   const src = c.createBufferSource();
   src.buffer = buf;
   const g = c.createGain();
   g.gain.value = gain;
-  src.connect(g).connect(c.destination);
+  src.connect(g).connect(sfxBus(c));
   src.start();
+  cueSrc = { src, gain: g };
+  src.onended = () => { if (cueSrc?.src === src) cueSrc = null; };
   return true;
 }
 
@@ -127,7 +151,7 @@ export function applyAmbient(on = true) {
   if (!ambient) {
     ambient = c.createGain();
     ambient.gain.value = 0;
-    ambient.connect(c.destination);
+    ambient.connect(sfxBus(c));
     loadRecording(c);
   }
   if (on && !crowdBuf) {
@@ -172,7 +196,7 @@ export function roar(strength: number) {
   master.gain.exponentialRampToValueAtTime(0.55 * strength, t + 0.14);
   master.gain.setValueAtTime(0.55 * strength, t + dur * 0.45);
   master.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  master.connect(c.destination);
+  master.connect(sfxBus(c));
 
   const layer = (from: number, to: number, q: number, vol: number) => {
     const src = c.createBufferSource();
@@ -244,7 +268,7 @@ export const sfx = {
       osc.start(t);
       osc.stop(t + dur + 0.05);
     }
-    bp.connect(trill).connect(out).connect(c.destination);
+    bp.connect(trill).connect(out).connect(sfxBus(c));
     lfo.start(t);
     lfo.stop(t + dur + 0.05);
     noise(dur, 0.05, "bandpass", 3300, 0.03);
@@ -274,7 +298,7 @@ export const sfx = {
     g.gain.exponentialRampToValueAtTime(0.7, t + 0.2);
     g.gain.setValueAtTime(0.7, t + dur * 0.35);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(bp).connect(g).connect(c.destination);
+    src.connect(bp).connect(g).connect(sfxBus(c));
     src.start(t);
     // a dark drone sinking underneath it (one note, not a tune)
     const osc = c.createOscillator();
@@ -290,7 +314,7 @@ export const sfx = {
     og.gain.exponentialRampToValueAtTime(0.3, t + 0.15);
     og.gain.setValueAtTime(0.3, t + dur * 0.4);
     og.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(lp).connect(og).connect(c.destination);
+    osc.connect(lp).connect(og).connect(sfxBus(c));
     osc.start(t + 0.05);
     osc.stop(t + dur + 0.05);
     // the heavy thud as the hope drops
@@ -320,7 +344,7 @@ export const sfx = {
       wah.frequency.setValueAtTime(350, t);
       wah.frequency.exponentialRampToValueAtTime(2200, t + 0.1);
       wah.frequency.exponentialRampToValueAtTime(last ? 300 : 600, t + dur);
-      wah.connect(out).connect(c.destination);
+      wah.connect(out).connect(sfxBus(c));
       const wobble = c.createGain(); // vibrato depth, in cents
       wobble.gain.setValueAtTime(0, t);
       if (last) wobble.gain.linearRampToValueAtTime(35, t + 0.6);

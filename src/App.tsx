@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { track } from "./analytics";
 import { music } from "./audio/music";
-import { ac, applyAmbient, hasAmbient, roar, roarSoft, sfx } from "./audio/sound";
+import { ac, applyAmbient, hasAmbient, roar, roarSoft, sfx, stopAllSounds } from "./audio/sound";
 import { clearCel } from "./canvas/cel";
 import { resetLayers } from "./canvas/pitch";
 import { drawScene, type SceneRefs } from "./canvas/scene";
@@ -110,7 +110,10 @@ export default function App() {
   }, [team, mode, diff, names, oppName]);
 
   // The crowd murmur belongs to the match, so it is silent on the home screen
-  useEffect(() => { if (hasAmbient()) applyAmbient(screen === "game" && !finish); }, [screen, finish]);
+  useEffect(() => {
+    if (screen !== "game") { stopAllSounds(); return; } // leaving a match silences everything at once
+    if (hasAmbient()) applyAmbient(!finish);
+  }, [screen, finish]);
   // the saved stadium/net/player pictures are painted again whenever a match starts or the page comes back,
   // so a phone that dropped their memory in the background can never leave holes in the picture
   useEffect(() => { if (screen === "game") { resetLayers(); clearCel(); } }, [screen]);
